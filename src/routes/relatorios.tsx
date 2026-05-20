@@ -1,0 +1,134 @@
+import { useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useDB } from "@/lib/store";
+import { PageHeader } from "@/components/PageHeader";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+
+export const Route = createFileRoute("/relatorios")({
+  head: () => ({ meta: [{ title: "Relatórios — LogControl" }] }),
+  component: Page,
+});
+
+function brl(n: number) { return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+
+function Page() {
+  const { deliveries } = useDB();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
+  const filtered = useMemo(() => {
+    return deliveries.filter(d => {
+      if (from && d.data < from) return false;
+      if (to && d.data > to) return false;
+      return true;
+    });
+  }, [deliveries, from, to]);
+
+  const totalValue = filtered.reduce((s, d) => s + d.valorEntrega + d.valorCidade, 0);
+
+  const byVehicle = group(filtered, d => d.veiculo || "—");
+  const byCity = group(filtered, d => d.cidade || "—");
+  const byDriver = group(filtered, d => d.motorista || "—");
+
+  return (
+    <div>
+      <PageHeader title="Relatórios" description="Análise consolidada por período, veículo, cidade e motorista." />
+
+      <Card className="bg-card border-border mb-6">
+        <CardContent className="p-4 flex flex-wrap gap-4 items-end">
+          <div className="space-y-1.5">
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground">De</Label>
+            <Input type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-44" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground">Até</Label>
+            <Input type="date" value={to} onChange={e => setTo(e.target.value)} className="w-44" />
+          </div>
+          <div className="ml-auto text-right">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Total no período</p>
+            <p className="text-2xl font-semibold text-primary">{brl(totalValue)}</p>
+            <p className="text-xs text-muted-foreground">{filtered.length} entregas</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ReportCard title="Custos por veículo" data={byVehicle} />
+        <ReportCard title="Entregas por cidade" data={byCity} valueLabel="Entregas" mode="count" />
+        <ReportCard title="Custos por cidade" data={byCity} />
+        <ReportCard title="Entregas por motorista" data={byDriver} valueLabel="Entregas" mode="count" />
+      </div>
+
+      <Card className="bg-card border-border mt-6">
+        <CardHeader><CardTitle className="text-base">Histórico completo</CardTitle></CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground border-b border-border">
+                  <th className="py-2 pr-3 font-medium">Data</th>
+                  <th className="py-2 pr-3 font-medium">Cliente</th>
+                  <th className="py-2 pr-3 font-medium">Cidade</th>
+                  <th className="py-2 pr-3 font-medium">Veículo</th>
+                  <th className="py-2 pr-3 font-medium">Motorista</th>
+                  <th className="py-2 pr-3 font-medium">Status</th>
+                  <th className="py-2 pr-3 font-medium text-right">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(d => (
+                  <tr key={d.id} className="border-b border-border/50 hover:bg-muted/30">
+                    <td className="py-2 pr-3 text-muted-foreground">{d.data}</td>
+                    <td className="py-2 pr-3 font-medium">{d.cliente}</td>
+                    <td className="py-2 pr-3">{d.cidade}</td>
+                    <td className="py-2 pr-3">{d.veiculo}</td>
+                    <td className="py-2 pr-3">{d.motorista}</td>
+                    <td className="py-2 pr-3">{d.status}</td>
+                    <td className="py-2 pr-3 text-right">{brl(d.valorEntrega + d.valorCidade)}</td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && <tr><td colSpan={7} className="py-8 text-center text-muted-foreground">Sem dados no período.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function group(items: ReturnType<typeof useDB>["deliveries"], by: (d: any) => string) {
+  const map = new Map<string, { name: string; total: number; count: number }>();
+  items.forEach(d => {
+    const k = by(d);
+    if (!map.has(k)) map.set(k, { name: k, total: 0, count: 0 });
+    const g = map.get(k)!;
+    g.total += d.valorEntrega + d.valorCidade;
+    g.count += 1;
+  });
+  return Array.from(map.values()).sort((a, b) => b.total - a.total);
+}
+
+function ReportCard({ title, data, valueLabel = "Valor (R$)", mode = "value" }: { title: string; data: { name: string; total: number; count: number }[]; valueLabel?: string; mode?: "value" | "count" }) {
+  return (
+    <Card className="bg-card border-border">
+      <CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader>
+      <CardContent>
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data}>
+              <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 0.06)" />
+              <XAxis dataKey="name" stroke="oklch(0.68 0.02 260)" fontSize={12} />
+              <YAxis stroke="oklch(0.68 0.02 260)" fontSize={12} />
+              <Tooltip contentStyle={{ background: "oklch(0.21 0.014 260)", border: "1px solid oklch(1 0 0 / 0.1)", borderRadius: 8 }} formatter={(v: number) => mode === "value" ? brl(v) : v} />
+              <Bar dataKey={mode === "value" ? "total" : "count"} name={valueLabel} fill="oklch(0.72 0.17 295)" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
