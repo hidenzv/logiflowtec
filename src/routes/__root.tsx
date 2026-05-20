@@ -8,7 +8,7 @@ import {
   Link,
 } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
-import { AppSidebar } from "@/components/AppSidebar";
+import { TopNav } from "@/components/TopNav";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -72,10 +72,10 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="flex h-screen w-full bg-background text-foreground">
-        <AppSidebar />
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-[1400px] mx-auto px-6 py-6">
+      <div className="flex flex-col min-h-screen w-full bg-background text-foreground">
+        <TopNav />
+        <main className="flex-1">
+          <div className="max-w-[1400px] mx-auto px-6 py-8">
             <Outlet />
           </div>
         </main>
