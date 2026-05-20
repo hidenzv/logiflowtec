@@ -90,8 +90,8 @@ function Dashboard() {
                   <Pie data={byStatus} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={3}>
                     {byStatus.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
-                  <Legend wrapperStyle={{ fontSize: 12, color: "oklch(0.68 0.02 260)" }} />
-                  <Tooltip contentStyle={{ background: "oklch(0.21 0.014 260)", border: "1px solid oklch(1 0 0 / 0.1)", borderRadius: 8 }} />
+                  <Legend wrapperStyle={{ fontSize: 12, color: "hsl(240 10% 85%)" }} />
+                  <Tooltip contentStyle={{ background: "hsl(240 13% 18%)", border: "1px solid hsla(0, 0%, 100%, 0.15)", borderRadius: 8, color: "hsl(240 10% 96%)" }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
