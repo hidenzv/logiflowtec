@@ -1,26 +1,138 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useDB } from "@/lib/store";
+import { PageHeader } from "@/components/PageHeader";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Package, CheckCircle2, Clock, Truck, Inbox, DollarSign } from "lucide-react";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
+import { StatusBadge } from "@/components/StatusBadge";
 
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({ meta: [{ title: "Dashboard — LogControl" }] }),
+  component: Dashboard,
 });
 
-// IMPORTANT: Replace this placeholder. For sites with multiple pages (About, Services, Contact, etc.),
-// create separate route files (about.tsx, services.tsx, contact.tsx) — don't put all pages in this file.
-function PlaceholderIndex() {
+function Stat({ icon: Icon, label, value, hint, color }: { icon: any; label: string; value: string | number; hint?: string; color: string }) {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <Card className="bg-card border-border">
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground font-medium">{label}</p>
+            <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground">{value}</p>
+            {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+          </div>
+          <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${color}`}>
+            <Icon className="h-5 w-5" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
-function Index() {
-  return <PlaceholderIndex />;
+function Dashboard() {
+  const { deliveries, collects, vehicles } = useDB();
+  const today = new Date().toISOString().slice(0, 10);
+  const todayDeliveries = deliveries.filter(d => d.data === today);
+  const finalized = deliveries.filter(d => d.status === "Entregue").length;
+  const pending = deliveries.filter(d => d.status === "Pendente" || d.status === "Em rota").length;
+  const inRoute = vehicles.filter(v => v.status === "Em rota").length;
+  const totalRevenue = deliveries.reduce((s, d) => s + d.valorEntrega + d.valorCidade, 0);
+
+  const byCity = Object.entries(
+    deliveries.reduce<Record<string, number>>((acc, d) => { acc[d.cidade] = (acc[d.cidade] || 0) + 1; return acc; }, {})
+  ).map(([cidade, total]) => ({ cidade, total })).slice(0, 6);
+
+  const byStatus = ["Pendente", "Em rota", "Entregue", "Cancelado"].map(s => ({
+    name: s, value: deliveries.filter(d => d.status === s).length,
+  })).filter(x => x.value > 0);
+  const COLORS = ["oklch(0.78 0.16 75)", "oklch(0.7 0.14 230)", "oklch(0.7 0.16 155)", "oklch(0.62 0.22 25)"];
+
+  const recent = [...deliveries].slice(0, 6);
+
+  return (
+    <div>
+      <PageHeader title="Dashboard" description="Resumo operacional em tempo real." />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+        <Stat icon={Package} label="Entregas hoje" value={todayDeliveries.length} color="bg-primary/15 text-primary" />
+        <Stat icon={Inbox} label="Coletas" value={collects.length} color="bg-info/15 text-info" />
+        <Stat icon={CheckCircle2} label="Finalizadas" value={finalized} color="bg-success/15 text-success" />
+        <Stat icon={Clock} label="Pendentes" value={pending} color="bg-warning/15 text-warning" />
+        <Stat icon={Truck} label="Veículos em rota" value={inRoute} color="bg-accent text-accent-foreground" />
+        <Stat icon={DollarSign} label="Receita total" value={totalRevenue.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} color="bg-success/15 text-success" />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+        <Card className="lg:col-span-2 bg-card border-border">
+          <CardHeader><CardTitle className="text-base">Entregas por cidade</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={byCity}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 0.06)" />
+                  <XAxis dataKey="cidade" stroke="oklch(0.68 0.02 260)" fontSize={12} />
+                  <YAxis stroke="oklch(0.68 0.02 260)" fontSize={12} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: "oklch(0.21 0.014 260)", border: "1px solid oklch(1 0 0 / 0.1)", borderRadius: 8 }} />
+                  <Bar dataKey="total" fill="oklch(0.72 0.17 295)" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border">
+          <CardHeader><CardTitle className="text-base">Distribuição por status</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={byStatus} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={3}>
+                    {byStatus.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                  </Pie>
+                  <Legend wrapperStyle={{ fontSize: 12, color: "oklch(0.68 0.02 260)" }} />
+                  <Tooltip contentStyle={{ background: "oklch(0.21 0.014 260)", border: "1px solid oklch(1 0 0 / 0.1)", borderRadius: 8 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="bg-card border-border">
+        <CardHeader><CardTitle className="text-base">Últimas movimentações</CardTitle></CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground border-b border-border">
+                  <th className="py-2 pr-4 font-medium">Data</th>
+                  <th className="py-2 pr-4 font-medium">Cliente</th>
+                  <th className="py-2 pr-4 font-medium">Cidade</th>
+                  <th className="py-2 pr-4 font-medium">Motorista</th>
+                  <th className="py-2 pr-4 font-medium">Valor</th>
+                  <th className="py-2 pr-4 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.map(d => (
+                  <tr key={d.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                    <td className="py-3 pr-4 text-muted-foreground">{d.data}</td>
+                    <td className="py-3 pr-4 font-medium">{d.cliente}</td>
+                    <td className="py-3 pr-4">{d.cidade}</td>
+                    <td className="py-3 pr-4">{d.motorista}</td>
+                    <td className="py-3 pr-4">{(d.valorEntrega + d.valorCidade).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
+                    <td className="py-3 pr-4"><StatusBadge status={d.status} /></td>
+                  </tr>
+                ))}
+                {recent.length === 0 && (
+                  <tr><td colSpan={6} className="py-8 text-center text-muted-foreground">Nenhuma movimentação ainda.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
