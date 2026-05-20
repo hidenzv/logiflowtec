@@ -24,7 +24,7 @@ export function TopNav() {
           >
             <Boxes className="h-5 w-5" />
           </div>
-          <span className="font-semibold text-foreground tracking-tight">LogControl</span>
+          <span className="font-semibold text-foreground tracking-tight">Embala rapido</span>
         </Link>
 
         <nav className="flex items-center gap-1 overflow-x-auto flex-1">
