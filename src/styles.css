@@ -51,49 +51,49 @@
 
 :root {
   --radius: 0.75rem;
-  /* Dark elegant theme (default) */
-  --background: oklch(0.17 0.012 260);
-  --foreground: oklch(0.97 0.005 260);
-  --card: oklch(0.21 0.014 260);
-  --card-foreground: oklch(0.97 0.005 260);
-  --popover: oklch(0.21 0.014 260);
-  --popover-foreground: oklch(0.97 0.005 260);
-  --primary: oklch(0.72 0.17 295);
-  --primary-foreground: oklch(0.15 0.01 260);
-  --secondary: oklch(0.27 0.018 260);
-  --secondary-foreground: oklch(0.97 0.005 260);
-  --muted: oklch(0.25 0.014 260);
-  --muted-foreground: oklch(0.68 0.02 260);
-  --accent: oklch(0.3 0.03 295);
-  --accent-foreground: oklch(0.97 0.005 260);
-  --destructive: oklch(0.62 0.22 25);
-  --destructive-foreground: oklch(0.98 0.01 260);
-  --success: oklch(0.7 0.16 155);
-  --success-foreground: oklch(0.15 0.02 155);
-  --warning: oklch(0.78 0.16 75);
-  --warning-foreground: oklch(0.2 0.02 75);
-  --info: oklch(0.7 0.14 230);
-  --info-foreground: oklch(0.15 0.02 230);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 10%);
-  --ring: oklch(0.72 0.17 295);
-  --chart-1: oklch(0.72 0.17 295);
-  --chart-2: oklch(0.7 0.16 155);
-  --chart-3: oklch(0.78 0.16 75);
-  --chart-4: oklch(0.7 0.14 230);
-  --chart-5: oklch(0.62 0.22 25);
-  --sidebar: oklch(0.19 0.013 260);
-  --sidebar-foreground: oklch(0.92 0.008 260);
-  --sidebar-primary: oklch(0.72 0.17 295);
-  --sidebar-primary-foreground: oklch(0.15 0.01 260);
-  --sidebar-accent: oklch(0.27 0.02 260);
-  --sidebar-accent-foreground: oklch(0.97 0.005 260);
-  --sidebar-border: oklch(1 0 0 / 6%);
-  --sidebar-ring: oklch(0.72 0.17 295);
+  /* Dark elegant theme (default) — HSL for legacy Chromium (Electron/Win7) compatibility */
+  --background: hsl(240 14% 11%);
+  --foreground: hsl(240 10% 96%);
+  --card: hsl(240 13% 15%);
+  --card-foreground: hsl(240 10% 96%);
+  --popover: hsl(240 13% 15%);
+  --popover-foreground: hsl(240 10% 96%);
+  --primary: hsl(265 75% 65%);
+  --primary-foreground: hsl(240 14% 10%);
+  --secondary: hsl(240 10% 20%);
+  --secondary-foreground: hsl(240 10% 96%);
+  --muted: hsl(240 10% 18%);
+  --muted-foreground: hsl(240 8% 65%);
+  --accent: hsl(265 30% 25%);
+  --accent-foreground: hsl(240 10% 96%);
+  --destructive: hsl(0 75% 55%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --success: hsl(150 60% 50%);
+  --success-foreground: hsl(150 30% 12%);
+  --warning: hsl(40 90% 60%);
+  --warning-foreground: hsl(40 30% 15%);
+  --info: hsl(210 80% 60%);
+  --info-foreground: hsl(210 30% 12%);
+  --border: hsla(0 0% 100% / 0.08);
+  --input: hsla(0 0% 100% / 0.10);
+  --ring: hsl(265 75% 65%);
+  --chart-1: hsl(265 75% 65%);
+  --chart-2: hsl(150 60% 50%);
+  --chart-3: hsl(40 90% 60%);
+  --chart-4: hsl(210 80% 60%);
+  --chart-5: hsl(0 75% 55%);
+  --sidebar: hsl(240 13% 13%);
+  --sidebar-foreground: hsl(240 10% 92%);
+  --sidebar-primary: hsl(265 75% 65%);
+  --sidebar-primary-foreground: hsl(240 14% 10%);
+  --sidebar-accent: hsl(240 10% 20%);
+  --sidebar-accent-foreground: hsl(240 10% 96%);
+  --sidebar-border: hsla(0 0% 100% / 0.06);
+  --sidebar-ring: hsl(265 75% 65%);
 
-  --gradient-primary: linear-gradient(135deg, oklch(0.72 0.17 295), oklch(0.7 0.14 230));
-  --shadow-elegant: 0 10px 30px -10px oklch(0 0 0 / 0.5);
-  --shadow-glow: 0 0 40px -8px oklch(0.72 0.17 295 / 0.45);
+  --gradient-primary: linear-gradient(135deg, hsl(265 75% 65%), hsl(210 80% 60%));
+  --shadow-elegant: 0 10px 30px -10px hsla(0 0% 0% / 0.5);
+  --shadow-glow: 0 0 40px -8px hsla(265 75% 65% / 0.45);
 }
 
 @layer base {
