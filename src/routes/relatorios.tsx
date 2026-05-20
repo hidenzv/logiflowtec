@@ -120,11 +120,11 @@ function ReportCard({ title, data, valueLabel = "Valor (R$)", mode = "value" }: 
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 0.06)" />
-              <XAxis dataKey="name" stroke="oklch(0.68 0.02 260)" fontSize={12} />
-              <YAxis stroke="oklch(0.68 0.02 260)" fontSize={12} />
-              <Tooltip contentStyle={{ background: "oklch(0.21 0.014 260)", border: "1px solid oklch(1 0 0 / 0.1)", borderRadius: 8 }} formatter={(v: number) => mode === "value" ? brl(v) : v} />
-              <Bar dataKey={mode === "value" ? "total" : "count"} name={valueLabel} fill="oklch(0.72 0.17 295)" radius={[6, 6, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="hsla(0, 0%, 100%, 0.1)" />
+              <XAxis dataKey="name" stroke="hsl(240 10% 75%)" fontSize={12} />
+              <YAxis stroke="hsl(240 10% 75%)" fontSize={12} />
+              <Tooltip contentStyle={{ background: "hsl(240 13% 18%)", border: "1px solid hsla(0, 0%, 100%, 0.15)", borderRadius: 8, color: "hsl(240 10% 96%)" }} formatter={(v: number) => mode === "value" ? brl(v) : v} />
+              <Bar dataKey={mode === "value" ? "total" : "count"} name={valueLabel} fill="hsl(265 75% 70%)" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
