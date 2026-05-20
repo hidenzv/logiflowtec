@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 
 export const Route = createFileRoute("/relatorios")({
-  head: () => ({ meta: [{ title: "Relatórios — LogControl" }] }),
+  head: () => ({ meta: [{ title: "Relatórios — Embala rapido" }] }),
   component: Page,
 });
 

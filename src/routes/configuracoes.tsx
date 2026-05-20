@@ -9,7 +9,7 @@ import { useRef } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/configuracoes")({
-  head: () => ({ meta: [{ title: "Configurações — LogControl" }] }),
+  head: () => ({ meta: [{ title: "Configurações — Embala rapido" }] }),
   component: Page,
 });
 
@@ -20,7 +20,7 @@ function Page() {
     const blob = new Blob([db.exportJSON()], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `logcontrol_backup_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    a.href = url; a.download = `embalarapido_backup_${new Date().toISOString().slice(0, 10)}.json`; a.click();
     URL.revokeObjectURL(url);
     toast.success("Backup exportado");
   }
@@ -80,7 +80,7 @@ function Page() {
         </Card>
 
         <Card className="bg-card border-border lg:col-span-2">
-          <CardHeader><CardTitle className="text-base">Sobre o LogControl</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
             <p>Sistema operacional para controle de entregas, coletas, veículos e romaneios.</p>
             <p>Funciona 100% offline. Os dados são salvos automaticamente no seu navegador/dispositivo.</p>

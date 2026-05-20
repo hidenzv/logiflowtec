@@ -15,7 +15,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/coletas")({
-  head: () => ({ meta: [{ title: "Coletas — LogControl" }] }),
+  head: () => ({ meta: [{ title: "Coletas — Embala rapido" }] }),
   component: Page,
 });
 

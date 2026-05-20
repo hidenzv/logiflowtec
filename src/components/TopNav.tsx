@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, Package, Inbox, Truck, ClipboardList, BarChart3, Settings, Boxes } from "lucide-react";
 
 const items = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Painel de controle", url: "/", icon: LayoutDashboard },
   { title: "Entregas", url: "/entregas", icon: Package },
   { title: "Coletas", url: "/coletas", icon: Inbox },
   { title: "Veículos", url: "/veiculos", icon: Truck },
@@ -24,7 +24,7 @@ export function TopNav() {
           >
             <Boxes className="h-5 w-5" />
           </div>
-          <span className="font-semibold text-foreground tracking-tight">LogControl</span>
+          <span className="font-semibold text-foreground tracking-tight">Embala rapido</span>
         </Link>
 
         <nav className="flex items-center gap-1 overflow-x-auto flex-1">

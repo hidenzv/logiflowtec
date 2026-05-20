@@ -8,7 +8,7 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 700,
     backgroundColor: "#1a1a2a",
-    title: "LogControl",
+    title: "Embala rapido",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

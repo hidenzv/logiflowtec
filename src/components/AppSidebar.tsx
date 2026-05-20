@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, Package, Inbox, Truck, ClipboardList, BarChart3, Settings, Boxes } from "lucide-react";
 
 const items = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Painel de controle", url: "/", icon: LayoutDashboard },
   { title: "Entregas", url: "/entregas", icon: Package },
   { title: "Coletas", url: "/coletas", icon: Inbox },
   { title: "Veículos", url: "/veiculos", icon: Truck },
@@ -24,7 +24,7 @@ export function AppSidebar() {
           <Boxes className="h-5 w-5" />
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="font-semibold text-sidebar-foreground">LogControl</span>
+          <span className="font-semibold text-sidebar-foreground">Embala rapido</span>
           <span className="text-[11px] text-muted-foreground">Sistema operacional</span>
         </div>
       </div>

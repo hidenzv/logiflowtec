@@ -18,7 +18,7 @@ function NotFoundComponent() {
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <p className="mt-2 text-sm text-muted-foreground">Página não encontrada.</p>
         <Link to="/" className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-          Voltar ao dashboard
+          Voltar ao painel de controle
         </Link>
       </div>
     </div>
@@ -48,7 +48,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "LogControl — Gestão de Entregas e Coletas" },
+      { title: "Embala rapido — Gestão de Entregas e Coletas" },
       { name: "description", content: "Sistema offline para controle de entregas, coletas, veículos e romaneios." },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
