@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, Package, Inbox, Truck, ClipboardList, BarChart3, Settings, Boxes } from "lucide-react";
 
 const items = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Painel de controle", url: "/", icon: LayoutDashboard },
   { title: "Entregas", url: "/entregas", icon: Package },
   { title: "Coletas", url: "/coletas", icon: Inbox },
   { title: "Veículos", url: "/veiculos", icon: Truck },
