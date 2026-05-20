@@ -46,7 +46,7 @@ function Dashboard() {
   const byStatus = ["Pendente", "Em rota", "Entregue", "Cancelado"].map(s => ({
     name: s, value: deliveries.filter(d => d.status === s).length,
   })).filter(x => x.value > 0);
-  const COLORS = ["oklch(0.78 0.16 75)", "oklch(0.7 0.14 230)", "oklch(0.7 0.16 155)", "oklch(0.62 0.22 25)"];
+  const COLORS = ["hsl(45 95% 60%)", "hsl(210 80% 60%)", "hsl(150 60% 55%)", "hsl(15 80% 55%)"];
 
   const recent = [...deliveries].slice(0, 6);
 
