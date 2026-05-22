@@ -9,6 +9,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: "#1a1a2a",
     title: "Embala rapido",
+    icon: path.join(__dirname, "icon.ico"),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
