@@ -86,5 +86,7 @@
     "typescript-eslint": "^8.56.1",
     "vite": "^7.3.1"
   },
-  "main": "electron/main.cjs"
+  "main": "electron/main.cjs",
+  "author": "Equipe TI Embala rapido",
+  "description": "Sistema de gestão de entregas e coletas"
 }
