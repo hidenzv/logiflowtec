@@ -84,7 +84,7 @@ function Page() {
           <CardContent className="text-sm text-muted-foreground space-y-2">
             <p>Sistema operacional para controle de entregas, coletas, veículos e romaneios.</p>
             <p>Funciona 100% offline. Os dados são salvos automaticamente no seu navegador/dispositivo.</p>
-            <p className="text-xs">Versão 1.0</p>
+            <p className="text-xs">Versão 1.0 (Equipe TI Embala rapido, todos direitos reservados)</p>
           </CardContent>
         </Card>
       </div>
