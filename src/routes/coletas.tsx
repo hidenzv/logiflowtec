@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { db, useDB, type Collect, type CollectStatus } from "@/lib/store";
 import { PageHeader } from "@/components/PageHeader";
@@ -107,7 +107,7 @@ function Page() {
 
 function CollectModal({ open, editing, onClose }: { open: boolean; editing?: Collect; onClose: () => void }) {
   const [form, setForm] = useState<Omit<Collect, "id">>(empty());
-  useMemo(() => { if (open) setForm(editing ? { ...editing } : empty()); }, [open, editing]);
+  useEffect(() => { if (open) setForm(editing ? { ...editing } : empty()); }, [open, editing]);
   const set = <K extends keyof Omit<Collect, "id">>(k: K, v: Omit<Collect, "id">[K]) => setForm(s => ({ ...s, [k]: v }));
 
   function save() {
