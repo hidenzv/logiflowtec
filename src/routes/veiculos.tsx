@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { db, useDB, type Vehicle, type VehicleStatus } from "@/lib/store";
 import { PageHeader } from "@/components/PageHeader";
@@ -106,7 +106,7 @@ function Page() {
 
 function VehicleModal({ open, editing, onClose }: { open: boolean; editing?: Vehicle; onClose: () => void }) {
   const [form, setForm] = useState<Omit<Vehicle, "id">>(empty());
-  useMemo(() => { if (open) setForm(editing ? { ...editing } : empty()); }, [open, editing]);
+  useEffect(() => { if (open) setForm(editing ? { ...editing } : empty()); }, [open, editing]);
   const set = <K extends keyof Omit<Vehicle, "id">>(k: K, v: Omit<Vehicle, "id">[K]) => setForm(s => ({ ...s, [k]: v }));
 
   function save() {

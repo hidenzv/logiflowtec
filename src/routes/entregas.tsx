@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { db, useDB, type Delivery, type DeliveryStatus } from "@/lib/store";
 import { PageHeader } from "@/components/PageHeader";
@@ -164,7 +164,7 @@ function DeliveryModal({ open, editing, onClose }: { open: boolean; editing?: De
   const [form, setForm] = useState<Omit<Delivery, "id">>(emptyDelivery());
 
   // reset when opening
-  useMemo(() => {
+  useEffect(() => {
     if (open) setForm(editing ? { ...editing } : emptyDelivery());
   }, [open, editing]);
 
