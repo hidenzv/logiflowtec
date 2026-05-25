@@ -19,6 +19,15 @@ export interface Delivery {
   observacoes: string;
 }
 
+export interface RomaneioPhoto {
+  id: string;
+  groupBy: "cidade" | "motorista";
+  groupKey: string;
+  name: string;
+  dataUrl: string;
+  createdAt: string;
+}
+
 export interface Collect {
   id: string;
   data: string;
@@ -45,6 +54,7 @@ interface DB {
   deliveries: Delivery[];
   collects: Collect[];
   vehicles: Vehicle[];
+  romaneioPhotos: RomaneioPhoto[];
 }
 
 const KEY = "logistica_db_v1";
@@ -67,6 +77,7 @@ const seed = (): DB => ({
     { id: id(), placa: "GHI-7F89", modelo: "VW Delivery", tipo: "Caminhão", motorista: "Ana Souza", status: "Disponível", observacoes: "" },
     { id: id(), placa: "JKL-0M12", modelo: "Honda CG 160", tipo: "Moto", motorista: "—", status: "Disponível", observacoes: "" },
   ],
+  romaneioPhotos: [],
 });
 
 function id() { return Math.random().toString(36).slice(2, 10); }
@@ -81,13 +92,24 @@ function load(): DB {
       localStorage.setItem(KEY, JSON.stringify(s));
       return s;
     }
-    return JSON.parse(raw);
+    return normalizeDB(JSON.parse(raw));
   } catch {
-    return { deliveries: [], collects: [], vehicles: [] };
+    return emptyDB;
   }
 }
 
-let state: DB = typeof window !== "undefined" ? load() : { deliveries: [], collects: [], vehicles: [] };
+const emptyDB: DB = { deliveries: [], collects: [], vehicles: [], romaneioPhotos: [] };
+
+function normalizeDB(data: Partial<DB>): DB {
+  return {
+    deliveries: Array.isArray(data.deliveries) ? data.deliveries : [],
+    collects: Array.isArray(data.collects) ? data.collects : [],
+    vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
+    romaneioPhotos: Array.isArray(data.romaneioPhotos) ? data.romaneioPhotos : [],
+  };
+}
+
+let state: DB = typeof window !== "undefined" ? load() : emptyDB;
 const listeners = new Set<() => void>();
 
 function persist() {
@@ -97,7 +119,7 @@ function persist() {
 
 function subscribe(l: () => void) { listeners.add(l); return () => listeners.delete(l); }
 function getSnapshot() { return state; }
-function getServerSnapshot(): DB { return { deliveries: [], collects: [], vehicles: [] }; }
+function getServerSnapshot(): DB { return emptyDB; }
 
 export function useDB() {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
@@ -122,8 +144,11 @@ export const db = {
   addVehicle(v: Omit<Vehicle, "id">) { state = { ...state, vehicles: [{ ...v, id: id() }, ...state.vehicles] }; persist(); },
   updateVehicle(v: Vehicle) { state = { ...state, vehicles: state.vehicles.map(x => x.id === v.id ? v : x) }; persist(); },
   removeVehicle(id_: string) { state = { ...state, vehicles: state.vehicles.filter(x => x.id !== id_) }; persist(); },
+  // Romaneio photos
+  addRomaneioPhoto(photo: Omit<RomaneioPhoto, "id" | "createdAt">) { state = { ...state, romaneioPhotos: [{ ...photo, id: id(), createdAt: new Date().toISOString() }, ...state.romaneioPhotos] }; persist(); },
+  removeRomaneioPhoto(id_: string) { state = { ...state, romaneioPhotos: state.romaneioPhotos.filter(x => x.id !== id_) }; persist(); },
   resetAll() { state = seed(); persist(); },
   clearAll() { state = { deliveries: [], collects: [], vehicles: [] }; persist(); },
   exportJSON() { return JSON.stringify(state, null, 2); },
-  importJSON(json: string) { state = JSON.parse(json); persist(); },
+  importJSON(json: string) { state = normalizeDB(JSON.parse(json)); persist(); },
 };
