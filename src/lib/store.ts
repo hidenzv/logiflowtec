@@ -84,7 +84,7 @@ function id() { return Math.random().toString(36).slice(2, 10); }
 function today() { return new Date().toISOString().slice(0, 10); }
 
 function load(): DB {
-  if (typeof window === "undefined") return { deliveries: [], collects: [], vehicles: [] };
+  if (typeof window === "undefined") return emptyDB;
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) {
@@ -148,7 +148,7 @@ export const db = {
   addRomaneioPhoto(photo: Omit<RomaneioPhoto, "id" | "createdAt">) { state = { ...state, romaneioPhotos: [{ ...photo, id: id(), createdAt: new Date().toISOString() }, ...state.romaneioPhotos] }; persist(); },
   removeRomaneioPhoto(id_: string) { state = { ...state, romaneioPhotos: state.romaneioPhotos.filter(x => x.id !== id_) }; persist(); },
   resetAll() { state = seed(); persist(); },
-  clearAll() { state = { deliveries: [], collects: [], vehicles: [] }; persist(); },
+  clearAll() { state = emptyDB; persist(); },
   exportJSON() { return JSON.stringify(state, null, 2); },
   importJSON(json: string) { state = normalizeDB(JSON.parse(json)); persist(); },
 };
