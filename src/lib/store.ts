@@ -4,6 +4,15 @@ export type DeliveryStatus = "Pendente" | "Em rota" | "Entregue" | "Cancelado";
 export type CollectStatus = "Pendente" | "Em rota" | "Coletado" | "Cancelado";
 export type VehicleStatus = "Disponível" | "Em rota" | "Manutenção" | "Inativo";
 
+export interface Attachment {
+  id: string;
+  name: string;
+  kind: "foto" | "romaneio" | "comprovante" | "assinatura" | "pdf" | "outro";
+  mime: string;
+  dataUrl: string;
+  createdAt: string;
+}
+
 export interface Delivery {
   id: string;
   data: string;
@@ -17,15 +26,7 @@ export interface Delivery {
   valorCidade: number;
   status: DeliveryStatus;
   observacoes: string;
-}
-
-export interface RomaneioPhoto {
-  id: string;
-  groupBy: "cidade" | "motorista";
-  groupKey: string;
-  name: string;
-  dataUrl: string;
-  createdAt: string;
+  attachments: Attachment[];
 }
 
 export interface Collect {
@@ -38,6 +39,7 @@ export interface Collect {
   horario: string;
   observacoes: string;
   status: CollectStatus;
+  attachments: Attachment[];
 }
 
 export interface Vehicle {
@@ -54,34 +56,40 @@ interface DB {
   deliveries: Delivery[];
   collects: Collect[];
   vehicles: Vehicle[];
-  romaneioPhotos: RomaneioPhoto[];
 }
 
 const KEY = "logistica_db_v1";
 
 const seed = (): DB => ({
   deliveries: [
-    { id: id(), data: today(), cliente: "Mercado Central", pedido: "PED-1042", cidade: "São Paulo", veiculo: "ABC-1D23", motorista: "Carlos Silva", responsavel: "Operação", valorEntrega: 180, valorCidade: 120, status: "Em rota", observacoes: "Entregar até 16h" },
-    { id: id(), data: today(), cliente: "Padaria do João", pedido: "PED-1043", cidade: "Guarulhos", veiculo: "DEF-4E56", motorista: "Marcos Lima", responsavel: "Operação", valorEntrega: 95, valorCidade: 60, status: "Entregue", observacoes: "" },
-    { id: id(), data: today(), cliente: "Restaurante Bella", pedido: "PED-1044", cidade: "Osasco", veiculo: "ABC-1D23", motorista: "Carlos Silva", responsavel: "Operação", valorEntrega: 140, valorCidade: 80, status: "Pendente", observacoes: "Cliente preferencial" },
-    { id: id(), data: today(), cliente: "Loja Top Moda", pedido: "PED-1045", cidade: "São Bernardo", veiculo: "GHI-7F89", motorista: "Ana Souza", responsavel: "Operação", valorEntrega: 220, valorCidade: 150, status: "Entregue", observacoes: "" },
-    { id: id(), data: today(), cliente: "Atacado União", pedido: "PED-1046", cidade: "Santo André", veiculo: "GHI-7F89", motorista: "Ana Souza", responsavel: "Operação", valorEntrega: 310, valorCidade: 200, status: "Pendente", observacoes: "Carga frágil" },
+    { id: id(), data: today(), cliente: "Mercado Central", pedido: "PED-1042", cidade: "São Paulo", veiculo: "ABC-1D23", motorista: "Carlos Silva", responsavel: "Operação", valorEntrega: 180, valorCidade: 120, status: "Em rota", observacoes: "Entregar até 16h", attachments: [] },
+    { id: id(), data: today(), cliente: "Padaria do João", pedido: "PED-1043", cidade: "Guarulhos", veiculo: "DEF-4E56", motorista: "Marcos Lima", responsavel: "Operação", valorEntrega: 95, valorCidade: 60, status: "Entregue", observacoes: "", attachments: [] },
+    { id: id(), data: today(), cliente: "Restaurante Bella", pedido: "PED-1044", cidade: "Osasco", veiculo: "ABC-1D23", motorista: "Carlos Silva", responsavel: "Operação", valorEntrega: 140, valorCidade: 80, status: "Pendente", observacoes: "Cliente preferencial", attachments: [] },
   ],
   collects: [
-    { id: id(), data: today(), fornecedor: "Distribuidora ABC", cidade: "Campinas", veiculo: "DEF-4E56", responsavel: "Marcos Lima", horario: "09:00", observacoes: "Carga paletizada", status: "Coletado" },
-    { id: id(), data: today(), fornecedor: "Indústria XPTO", cidade: "Jundiaí", veiculo: "ABC-1D23", responsavel: "Carlos Silva", horario: "14:30", observacoes: "", status: "Em rota" },
+    { id: id(), data: today(), fornecedor: "Distribuidora ABC", cidade: "Campinas", veiculo: "DEF-4E56", responsavel: "Marcos Lima", horario: "09:00", observacoes: "Carga paletizada", status: "Coletado", attachments: [] },
+    { id: id(), data: today(), fornecedor: "Indústria XPTO", cidade: "Jundiaí", veiculo: "ABC-1D23", responsavel: "Carlos Silva", horario: "14:30", observacoes: "", status: "Em rota", attachments: [] },
   ],
   vehicles: [
     { id: id(), placa: "ABC-1D23", modelo: "Fiat Fiorino", tipo: "Utilitário", motorista: "Carlos Silva", status: "Em rota", observacoes: "" },
     { id: id(), placa: "DEF-4E56", modelo: "Mercedes Sprinter", tipo: "Van", motorista: "Marcos Lima", status: "Em rota", observacoes: "Revisão em 30 dias" },
     { id: id(), placa: "GHI-7F89", modelo: "VW Delivery", tipo: "Caminhão", motorista: "Ana Souza", status: "Disponível", observacoes: "" },
-    { id: id(), placa: "JKL-0M12", modelo: "Honda CG 160", tipo: "Moto", motorista: "—", status: "Disponível", observacoes: "" },
   ],
-  romaneioPhotos: [],
 });
 
 function id() { return Math.random().toString(36).slice(2, 10); }
 function today() { return new Date().toISOString().slice(0, 10); }
+
+const emptyDB: DB = { deliveries: [], collects: [], vehicles: [] };
+
+function normalizeDB(data: any): DB {
+  const ensureAtt = (x: any): Attachment[] => Array.isArray(x?.attachments) ? x.attachments : [];
+  return {
+    deliveries: Array.isArray(data?.deliveries) ? data.deliveries.map((d: any) => ({ ...d, attachments: ensureAtt(d) })) : [],
+    collects: Array.isArray(data?.collects) ? data.collects.map((c: any) => ({ ...c, attachments: ensureAtt(c) })) : [],
+    vehicles: Array.isArray(data?.vehicles) ? data.vehicles : [],
+  };
+}
 
 function load(): DB {
   if (typeof window === "undefined") return emptyDB;
@@ -96,17 +104,6 @@ function load(): DB {
   } catch {
     return emptyDB;
   }
-}
-
-const emptyDB: DB = { deliveries: [], collects: [], vehicles: [], romaneioPhotos: [] };
-
-function normalizeDB(data: Partial<DB>): DB {
-  return {
-    deliveries: Array.isArray(data.deliveries) ? data.deliveries : [],
-    collects: Array.isArray(data.collects) ? data.collects : [],
-    vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
-    romaneioPhotos: Array.isArray(data.romaneioPhotos) ? data.romaneioPhotos : [],
-  };
 }
 
 let state: DB = typeof window !== "undefined" ? load() : emptyDB;
@@ -125,30 +122,62 @@ export function useDB() {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
+function makeAttachment(a: Omit<Attachment, "id" | "createdAt">): Attachment {
+  return { ...a, id: id(), createdAt: new Date().toISOString() };
+}
+
 export const db = {
   newId: id,
   today,
   // Deliveries
-  addDelivery(d: Omit<Delivery, "id">) { state = { ...state, deliveries: [{ ...d, id: id() }, ...state.deliveries] }; persist(); },
+  addDelivery(d: Omit<Delivery, "id" | "attachments"> & { attachments?: Attachment[] }) {
+    state = { ...state, deliveries: [{ ...d, attachments: d.attachments ?? [], id: id() }, ...state.deliveries] };
+    persist();
+  },
   updateDelivery(d: Delivery) { state = { ...state, deliveries: state.deliveries.map(x => x.id === d.id ? d : x) }; persist(); },
   removeDelivery(id_: string) { state = { ...state, deliveries: state.deliveries.filter(x => x.id !== id_) }; persist(); },
   duplicateDelivery(id_: string) {
     const d = state.deliveries.find(x => x.id === id_); if (!d) return;
-    state = { ...state, deliveries: [{ ...d, id: id(), pedido: d.pedido + "-CÓPIA", status: "Pendente" }, ...state.deliveries] }; persist();
+    state = { ...state, deliveries: [{ ...d, id: id(), pedido: d.pedido + "-CÓPIA", status: "Pendente", attachments: [] }, ...state.deliveries] }; persist();
+  },
+  addDeliveryAttachment(deliveryId: string, a: Omit<Attachment, "id" | "createdAt">) {
+    const att = makeAttachment(a);
+    state = { ...state, deliveries: state.deliveries.map(x => x.id === deliveryId ? { ...x, attachments: [att, ...x.attachments] } : x) };
+    persist();
+  },
+  removeDeliveryAttachment(deliveryId: string, attId: string) {
+    state = { ...state, deliveries: state.deliveries.map(x => x.id === deliveryId ? { ...x, attachments: x.attachments.filter(a => a.id !== attId) } : x) };
+    persist();
   },
   // Collects
-  addCollect(c: Omit<Collect, "id">) { state = { ...state, collects: [{ ...c, id: id() }, ...state.collects] }; persist(); },
+  addCollect(c: Omit<Collect, "id" | "attachments"> & { attachments?: Attachment[] }) {
+    state = { ...state, collects: [{ ...c, attachments: c.attachments ?? [], id: id() }, ...state.collects] };
+    persist();
+  },
   updateCollect(c: Collect) { state = { ...state, collects: state.collects.map(x => x.id === c.id ? c : x) }; persist(); },
   removeCollect(id_: string) { state = { ...state, collects: state.collects.filter(x => x.id !== id_) }; persist(); },
+  addCollectAttachment(collectId: string, a: Omit<Attachment, "id" | "createdAt">) {
+    const att = makeAttachment(a);
+    state = { ...state, collects: state.collects.map(x => x.id === collectId ? { ...x, attachments: [att, ...x.attachments] } : x) };
+    persist();
+  },
+  removeCollectAttachment(collectId: string, attId: string) {
+    state = { ...state, collects: state.collects.map(x => x.id === collectId ? { ...x, attachments: x.attachments.filter(a => a.id !== attId) } : x) };
+    persist();
+  },
   // Vehicles
   addVehicle(v: Omit<Vehicle, "id">) { state = { ...state, vehicles: [{ ...v, id: id() }, ...state.vehicles] }; persist(); },
   updateVehicle(v: Vehicle) { state = { ...state, vehicles: state.vehicles.map(x => x.id === v.id ? v : x) }; persist(); },
   removeVehicle(id_: string) { state = { ...state, vehicles: state.vehicles.filter(x => x.id !== id_) }; persist(); },
-  // Romaneio photos
-  addRomaneioPhoto(photo: Omit<RomaneioPhoto, "id" | "createdAt">) { state = { ...state, romaneioPhotos: [{ ...photo, id: id(), createdAt: new Date().toISOString() }, ...state.romaneioPhotos] }; persist(); },
-  removeRomaneioPhoto(id_: string) { state = { ...state, romaneioPhotos: state.romaneioPhotos.filter(x => x.id !== id_) }; persist(); },
-  resetAll() { state = seed(); persist(); },
-  clearAll() { state = emptyDB; persist(); },
   exportJSON() { return JSON.stringify(state, null, 2); },
   importJSON(json: string) { state = normalizeDB(JSON.parse(json)); persist(); },
 };
+
+export function fileToAttachment(file: File, kind: Attachment["kind"]): Promise<Omit<Attachment, "id" | "createdAt">> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, kind, mime: file.type || "application/octet-stream", dataUrl: String(reader.result) });
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}

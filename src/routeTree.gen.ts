@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as VeiculosRouteImport } from './routes/veiculos'
-import { Route as RomaneiosRouteImport } from './routes/romaneios'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as EntregasRouteImport } from './routes/entregas'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
@@ -20,11 +19,6 @@ import { Route as IndexRouteImport } from './routes/index'
 const VeiculosRoute = VeiculosRouteImport.update({
   id: '/veiculos',
   path: '/veiculos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RomaneiosRoute = RomaneiosRouteImport.update({
-  id: '/romaneios',
-  path: '/romaneios',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RelatoriosRoute = RelatoriosRouteImport.update({
@@ -59,7 +53,6 @@ export interface FileRoutesByFullPath {
   '/configuracoes': typeof ConfiguracoesRoute
   '/entregas': typeof EntregasRoute
   '/relatorios': typeof RelatoriosRoute
-  '/romaneios': typeof RomaneiosRoute
   '/veiculos': typeof VeiculosRoute
 }
 export interface FileRoutesByTo {
@@ -68,7 +61,6 @@ export interface FileRoutesByTo {
   '/configuracoes': typeof ConfiguracoesRoute
   '/entregas': typeof EntregasRoute
   '/relatorios': typeof RelatoriosRoute
-  '/romaneios': typeof RomaneiosRoute
   '/veiculos': typeof VeiculosRoute
 }
 export interface FileRoutesById {
@@ -78,7 +70,6 @@ export interface FileRoutesById {
   '/configuracoes': typeof ConfiguracoesRoute
   '/entregas': typeof EntregasRoute
   '/relatorios': typeof RelatoriosRoute
-  '/romaneios': typeof RomaneiosRoute
   '/veiculos': typeof VeiculosRoute
 }
 export interface FileRouteTypes {
@@ -89,7 +80,6 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/entregas'
     | '/relatorios'
-    | '/romaneios'
     | '/veiculos'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -98,7 +88,6 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/entregas'
     | '/relatorios'
-    | '/romaneios'
     | '/veiculos'
   id:
     | '__root__'
@@ -107,7 +96,6 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/entregas'
     | '/relatorios'
-    | '/romaneios'
     | '/veiculos'
   fileRoutesById: FileRoutesById
 }
@@ -117,7 +105,6 @@ export interface RootRouteChildren {
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   EntregasRoute: typeof EntregasRoute
   RelatoriosRoute: typeof RelatoriosRoute
-  RomaneiosRoute: typeof RomaneiosRoute
   VeiculosRoute: typeof VeiculosRoute
 }
 
@@ -128,13 +115,6 @@ declare module '@tanstack/react-router' {
       path: '/veiculos'
       fullPath: '/veiculos'
       preLoaderRoute: typeof VeiculosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/romaneios': {
-      id: '/romaneios'
-      path: '/romaneios'
-      fullPath: '/romaneios'
-      preLoaderRoute: typeof RomaneiosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relatorios': {
@@ -181,7 +161,6 @@ const rootRouteChildren: RootRouteChildren = {
   ConfiguracoesRoute: ConfiguracoesRoute,
   EntregasRoute: EntregasRoute,
   RelatoriosRoute: RelatoriosRoute,
-  RomaneiosRoute: RomaneiosRoute,
   VeiculosRoute: VeiculosRoute,
 }
 export const routeTree = rootRouteImport

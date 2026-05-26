@@ -10,8 +10,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Paperclip } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { AttachmentsManager } from "@/components/AttachmentsManager";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/coletas")({
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/coletas")({
 const STATUSES: CollectStatus[] = ["Pendente", "Em rota", "Coletado", "Cancelado"];
 
 function empty(): Omit<Collect, "id"> {
-  return { data: db.today(), fornecedor: "", cidade: "", veiculo: "", responsavel: "", horario: "", observacoes: "", status: "Pendente" };
+  return { data: db.today(), fornecedor: "", cidade: "", veiculo: "", responsavel: "", horario: "", observacoes: "", status: "Pendente", attachments: [] };
 }
 
 function Page() {
@@ -41,7 +42,7 @@ function Page() {
     <div>
       <PageHeader
         title="Coletas"
-        description="Cadastre e acompanhe as coletas programadas."
+        description="Coletas a realizar com anexos de romaneio e fotos."
         actions={<Button onClick={() => setModal({ open: true })} className="gap-2"><Plus className="h-4 w-4" /> Adicionar coleta</Button>}
       />
 
@@ -61,21 +62,25 @@ function Page() {
                   <th className="py-3 px-3 font-medium">Cidade</th>
                   <th className="py-3 px-3 font-medium">Veículo</th>
                   <th className="py-3 px-3 font-medium">Responsável</th>
-                  <th className="py-3 px-3 font-medium">Horário</th>
                   <th className="py-3 px-3 font-medium">Status</th>
+                  <th className="py-3 px-3 font-medium">Anexos</th>
                   <th className="py-3 px-3 font-medium text-right">Ações</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(c => (
-                  <tr key={c.id} className="border-t border-border/60 hover:bg-muted/30 transition-colors">
+                  <tr key={c.id} className="border-t border-border/60 hover:bg-muted/30">
                     <td className="py-3 px-3 text-muted-foreground">{c.data}</td>
                     <td className="py-3 px-3 font-medium">{c.fornecedor}</td>
                     <td className="py-3 px-3">{c.cidade}</td>
                     <td className="py-3 px-3">{c.veiculo}</td>
                     <td className="py-3 px-3">{c.responsavel}</td>
-                    <td className="py-3 px-3">{c.horario}</td>
                     <td className="py-3 px-3"><StatusBadge status={c.status} /></td>
+                    <td className="py-3 px-3">
+                      <button onClick={() => setModal({ open: true, editing: c })} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                        <Paperclip className="h-3.5 w-3.5" />{c.attachments.length}
+                      </button>
+                    </td>
                     <td className="py-3 px-3">
                       <div className="flex justify-end gap-1">
                         <Button size="icon" variant="ghost" onClick={() => setModal({ open: true, editing: c })}><Pencil className="h-4 w-4" /></Button>
@@ -107,19 +112,22 @@ function Page() {
 
 function CollectModal({ open, editing, onClose }: { open: boolean; editing?: Collect; onClose: () => void }) {
   const [form, setForm] = useState<Omit<Collect, "id">>(empty());
+  const { collects } = useDB();
+  const live = editing ? collects.find(c => c.id === editing.id) : undefined;
+
   useEffect(() => { if (open) setForm(editing ? { ...editing } : empty()); }, [open, editing]);
   const set = <K extends keyof Omit<Collect, "id">>(k: K, v: Omit<Collect, "id">[K]) => setForm(s => ({ ...s, [k]: v }));
 
   function save() {
     if (!form.fornecedor.trim()) { toast.error("Informe o fornecedor"); return; }
-    if (editing) { db.updateCollect({ ...editing, ...form }); toast.success("Coleta atualizada"); }
+    if (editing) { db.updateCollect({ ...editing, ...form, attachments: live?.attachments ?? form.attachments }); toast.success("Coleta atualizada"); }
     else { db.addCollect(form); toast.success("Coleta adicionada"); }
     onClose();
   }
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{editing ? "Editar coleta" : "Nova coleta"}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <F label="Data"><Input type="date" value={form.data} onChange={e => set("data", e.target.value)} /></F>
@@ -136,8 +144,23 @@ function CollectModal({ open, editing, onClose }: { open: boolean; editing?: Col
           </F>
           <div className="md:col-span-2"><F label="Observações"><Textarea rows={3} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} /></F></div>
         </div>
+
+        {editing && live && (
+          <div className="border-t border-border pt-4 mt-2">
+            <h4 className="text-sm font-medium mb-3">Anexos (romaneio, fotos)</h4>
+            <AttachmentsManager
+              attachments={live.attachments}
+              onAdd={(a) => db.addCollectAttachment(editing.id, a)}
+              onRemove={(attId) => db.removeCollectAttachment(editing.id, attId)}
+            />
+          </div>
+        )}
+        {!editing && (
+          <p className="text-xs text-muted-foreground border-t border-border pt-4">Salve a coleta para anexar fotos e romaneios.</p>
+        )}
+
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button variant="outline" onClick={onClose}>Fechar</Button>
           <Button onClick={save}>{editing ? "Salvar" : "Adicionar"}</Button>
         </DialogFooter>
       </DialogContent>

@@ -92,6 +92,7 @@ function Page() {
             valorCidade: 0,
             status: "Pendente" as DeliveryStatus,
             observacoes: "",
+            attachments: [],
           };
           db.addDelivery(delivery);
           imported++;
