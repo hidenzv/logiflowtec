@@ -110,7 +110,14 @@ let state: DB = typeof window !== "undefined" ? load() : emptyDB;
 const listeners = new Set<() => void>();
 
 function persist() {
-  if (typeof window !== "undefined") localStorage.setItem(KEY, JSON.stringify(state));
+  try {
+    if (typeof window !== "undefined") localStorage.setItem(KEY, JSON.stringify(state));
+  } catch (error) {
+    console.error("Falha ao salvar dados locais", error);
+    if (typeof window !== "undefined") {
+      window.alert("Não foi possível salvar. Reduza fotos/anexos muito pesados e tente novamente.");
+    }
+  }
   listeners.forEach((l) => l());
 }
 
@@ -173,8 +180,38 @@ export const db = {
   importJSON(json: string) { state = normalizeDB(JSON.parse(json)); persist(); },
 };
 
+function resizeImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result));
+      img.onload = () => {
+        const max = 1280;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { resolve(String(reader.result)); return; }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function fileToAttachment(file: File, kind: Attachment["kind"]): Promise<Omit<Attachment, "id" | "createdAt">> {
   return new Promise((resolve, reject) => {
+    if (file.type.startsWith("image/")) {
+      resizeImage(file)
+        .then((dataUrl) => resolve({ name: file.name, kind, mime: "image/jpeg", dataUrl }))
+        .catch(reject);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => resolve({ name: file.name, kind, mime: file.type || "application/octet-stream", dataUrl: String(reader.result) });
     reader.onerror = () => reject(reader.error);
