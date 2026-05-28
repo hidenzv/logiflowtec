@@ -5,11 +5,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { SimpleModal, ConfirmModal } from "@/components/SimpleModal";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Pencil, Trash2, Search } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "sonner";
@@ -91,18 +89,18 @@ function Page() {
       </Card>
 
       <VehicleModal open={modal.open} editing={modal.editing} onClose={() => setModal({ open: false })} />
-      <AlertDialog open={!!confirmId} onOpenChange={(o) => !o && setConfirmId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Excluir veículo?</AlertDialogTitle><AlertDialogDescription>Esta ação não pode ser desfeita.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (confirmId) { db.removeVehicle(confirmId); toast.success("Veículo excluído"); } setConfirmId(null); }}>Excluir</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmModal
+        open={!!confirmId}
+        title="Excluir veículo?"
+        description="Esta ação não pode ser desfeita."
+        onCancel={() => setConfirmId(null)}
+        onConfirm={() => { if (confirmId) { db.removeVehicle(confirmId); toast.success("Veículo excluído"); } setConfirmId(null); }}
+      />
     </div>
   );
 }
+
+const selectCls = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 function VehicleModal({ open, editing, onClose }: { open: boolean; editing?: Vehicle; onClose: () => void }) {
   const [form, setForm] = useState<Omit<Vehicle, "id">>(empty());
@@ -117,33 +115,29 @@ function VehicleModal({ open, editing, onClose }: { open: boolean; editing?: Veh
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader><DialogTitle>{editing ? "Editar veículo" : "Novo veículo"}</DialogTitle></DialogHeader>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <F label="Placa"><Input value={form.placa} onChange={e => set("placa", e.target.value.toUpperCase())} /></F>
-          <F label="Modelo"><Input value={form.modelo} onChange={e => set("modelo", e.target.value)} /></F>
-          <F label="Tipo">
-            <Select value={form.tipo} onValueChange={(v) => set("tipo", v as Vehicle["tipo"])}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{TIPOS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-            </Select>
-          </F>
-          <F label="Status">
-            <Select value={form.status} onValueChange={(v) => set("status", v as VehicleStatus)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-            </Select>
-          </F>
-          <div className="md:col-span-2"><F label="Motorista"><Input value={form.motorista} onChange={e => set("motorista", e.target.value)} /></F></div>
-          <div className="md:col-span-2"><F label="Observações"><Textarea rows={3} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} /></F></div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button onClick={save}>{editing ? "Salvar" : "Adicionar"}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <SimpleModal
+      open={open}
+      title={editing ? "Editar veículo" : "Novo veículo"}
+      onClose={onClose}
+      footer={<><Button variant="outline" onClick={onClose}>Cancelar</Button><Button onClick={save}>{editing ? "Salvar" : "Adicionar"}</Button></>}
+    >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <F label="Placa"><Input value={form.placa} onChange={e => set("placa", e.target.value.toUpperCase())} /></F>
+        <F label="Modelo"><Input value={form.modelo} onChange={e => set("modelo", e.target.value)} /></F>
+        <F label="Tipo">
+          <select className={selectCls} value={form.tipo} onChange={e => set("tipo", e.target.value as Vehicle["tipo"])}>
+            {TIPOS.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </F>
+        <F label="Status">
+          <select className={selectCls} value={form.status} onChange={e => set("status", e.target.value as VehicleStatus)}>
+            {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </F>
+        <div className="md:col-span-2"><F label="Motorista"><Input value={form.motorista} onChange={e => set("motorista", e.target.value)} /></F></div>
+        <div className="md:col-span-2"><F label="Observações"><Textarea rows={3} value={form.observacoes} onChange={e => set("observacoes", e.target.value)} /></F></div>
+      </div>
+    </SimpleModal>
   );
 }
 

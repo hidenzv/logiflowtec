@@ -74,7 +74,7 @@ function Dashboard() {
                   <XAxis dataKey="cidade" stroke="hsl(240 10% 75%)" fontSize={12} />
                   <YAxis stroke="hsl(240 10% 75%)" fontSize={12} allowDecimals={false} />
                   <Tooltip contentStyle={{ background: "hsl(240 13% 18%)", border: "1px solid hsla(0, 0%, 100%, 0.15)", borderRadius: 8, color: "hsl(240 10% 96%)" }} />
-                  <Bar dataKey="total" fill="hsl(265 75% 70%)" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="total" fill="hsl(28 100% 60%)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
