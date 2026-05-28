@@ -113,18 +113,51 @@ function group(items: ReturnType<typeof useDB>["deliveries"], by: (d: any) => st
 }
 
 function ReportCard({ title, data, valueLabel = "Valor (R$)", mode = "value" }: { title: string; data: { name: string; total: number; count: number }[]; valueLabel?: string; mode?: "value" | "count" }) {
+  const [active, setActive] = useState<number | null>(null);
+  const gradId = `grad-${title.replace(/\s+/g, "-")}`;
+  const gradActiveId = `${gradId}-active`;
   return (
-    <Card className="bg-card border-border">
+    <Card className="bg-card border-border transition-shadow hover:shadow-lg">
       <CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader>
       <CardContent>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsla(0, 0%, 100%, 0.1)" />
-              <XAxis dataKey="name" stroke="hsl(240 10% 75%)" fontSize={12} />
-              <YAxis stroke="hsl(240 10% 75%)" fontSize={12} />
-              <Tooltip contentStyle={{ background: "hsl(240 13% 18%)", border: "1px solid hsla(0, 0%, 100%, 0.15)", borderRadius: 8, color: "hsl(240 10% 96%)" }} formatter={(v: number) => mode === "value" ? brl(v) : v} />
-              <Bar dataKey={mode === "value" ? "total" : "count"} name={valueLabel} fill="hsl(265 75% 70%)" radius={[6, 6, 0, 0]} />
+            <BarChart data={data} onMouseLeave={() => setActive(null)}>
+              <defs>
+                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="hsl(28 100% 60%)" />
+                  <stop offset="100%" stopColor="hsl(20 95% 50%)" />
+                </linearGradient>
+                <linearGradient id={gradActiveId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="hsl(35 100% 65%)" />
+                  <stop offset="100%" stopColor="hsl(18 100% 48%)" />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsla(20, 20%, 50%, 0.15)" />
+              <XAxis dataKey="name" stroke="hsl(240 6% 40%)" fontSize={12} />
+              <YAxis stroke="hsl(240 6% 40%)" fontSize={12} />
+              <Tooltip
+                cursor={{ fill: "hsla(28, 100%, 60%, 0.08)" }}
+                contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(28 100% 60% / 0.4)", borderRadius: 10, color: "hsl(240 10% 15%)", boxShadow: "0 8px 24px hsla(28, 100%, 50%, 0.18)" }}
+                labelStyle={{ color: "hsl(20 95% 45%)", fontWeight: 600 }}
+                formatter={(v: number) => mode === "value" ? brl(v) : v}
+              />
+              <Bar
+                dataKey={mode === "value" ? "total" : "count"}
+                name={valueLabel}
+                radius={[8, 8, 0, 0]}
+                animationDuration={650}
+                onMouseLeave={() => setActive(null)}
+              >
+                {data.map((_, i) => (
+                  <Cell
+                    key={i}
+                    fill={active === i ? `url(#${gradActiveId})` : `url(#${gradId})`}
+                    onMouseEnter={() => setActive(i)}
+                    style={{ transition: "opacity 200ms", opacity: active === null || active === i ? 1 : 0.5, cursor: "pointer" }}
+                  />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
