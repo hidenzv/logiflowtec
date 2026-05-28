@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, Copy, PackagePlus, Paperclip, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+const selectCls = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 const DELIVERY_STATUSES: DeliveryStatus[] = ["Pendente", "Em rota", "Entregue", "Cancelado"];
 const COLLECT_STATUSES: CollectStatus[] = ["Pendente", "Em rota", "Coletado", "Cancelado"];
