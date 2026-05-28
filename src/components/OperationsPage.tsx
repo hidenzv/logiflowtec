@@ -75,14 +75,14 @@ export function OperationsPage() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente, fornecedor, cidade, veículo..." className="pl-9" />
             </div>
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="Todos">Todos os tipos</SelectItem><SelectItem value="Entrega">Entregas</SelectItem><SelectItem value="Coleta">Coletas</SelectItem></SelectContent>
-            </Select>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{["Todos", "Pendente", "Em rota", "Entregue", "Coletado", "Cancelado"].map((s) => <SelectItem key={s} value={s}>{s === "Todos" ? "Todos os status" : s}</SelectItem>)}</SelectContent>
-            </Select>
+            <select className={selectCls} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <option value="Todos">Todos os tipos</option>
+              <option value="Entrega">Entregas</option>
+              <option value="Coleta">Coletas</option>
+            </select>
+            <select className={selectCls} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              {["Todos", "Pendente", "Em rota", "Entregue", "Coletado", "Cancelado"].map((s) => <option key={s} value={s}>{s === "Todos" ? "Todos os status" : s}</option>)}
+            </select>
           </div>
 
           <div className="overflow-x-auto rounded-lg border border-border bg-card">
