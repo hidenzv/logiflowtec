@@ -1,10 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Package, Inbox, Truck, BarChart3, Settings, Boxes } from "lucide-react";
+import { LayoutDashboard, Truck, BarChart3, Settings, ArrowLeftRight } from "lucide-react";
+import logoUrl from "@/assets/embalarapido-logo.png";
 
 const items = [
   { title: "Painel", url: "/", icon: LayoutDashboard },
-  { title: "Entregas", url: "/entregas", icon: Package },
-  { title: "Coletas", url: "/coletas", icon: Inbox },
+  { title: "Movimentações", url: "/entregas", icon: ArrowLeftRight },
   { title: "Veículos", url: "/veiculos", icon: Truck },
   { title: "Relatórios", url: "/relatorios", icon: BarChart3 },
   { title: "Configurações", url: "/configuracoes", icon: Settings },
@@ -17,15 +17,13 @@ export function TopNav() {
     <header className="sticky top-0 z-40 bg-card border-b border-border">
       <div className="max-w-[1400px] mx-auto h-16 px-6 flex items-center gap-8">
         <Link to="/" className="flex items-center gap-2.5 shrink-0">
-          <div className="h-9 w-9 rounded-lg flex items-center justify-center text-primary-foreground bg-primary">
-            <Boxes className="h-5 w-5" />
-          </div>
-          <span className="font-semibold text-foreground tracking-tight">Embala rapido</span>
+          <img src={logoUrl} alt="Embala rapido" className="h-9 w-auto object-contain" />
+          <span className="font-semibold text-foreground tracking-tight hidden sm:inline">Embala rapido</span>
         </Link>
 
         <nav className="flex items-center gap-1 overflow-x-auto flex-1">
           {items.map((it) => {
-            const active = currentPath === it.url;
+            const active = currentPath === it.url || (it.url === "/entregas" && currentPath === "/coletas");
             return (
               <Link
                 key={it.url}

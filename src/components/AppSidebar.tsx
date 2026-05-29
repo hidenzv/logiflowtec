@@ -1,10 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Package, Inbox, Truck, BarChart3, Settings, Boxes } from "lucide-react";
+import { LayoutDashboard, Truck, BarChart3, Settings, ArrowLeftRight } from "lucide-react";
+import logoUrl from "@/assets/embalarapido-logo.png";
 
 const items = [
   { title: "Painel de controle", url: "/", icon: LayoutDashboard },
-  { title: "Entregas", url: "/entregas", icon: Package },
-  { title: "Coletas", url: "/coletas", icon: Inbox },
+  { title: "Movimentações", url: "/entregas", icon: ArrowLeftRight },
   { title: "Veículos", url: "/veiculos", icon: Truck },
   { title: "Relatórios", url: "/relatorios", icon: BarChart3 },
   { title: "Configurações", url: "/configuracoes", icon: Settings },
@@ -16,9 +16,7 @@ export function AppSidebar() {
   return (
     <aside className="w-64 shrink-0 bg-sidebar border-r border-sidebar-border flex flex-col">
       <div className="h-16 flex items-center gap-3 px-5 border-b border-sidebar-border">
-        <div className="h-9 w-9 rounded-lg flex items-center justify-center text-primary-foreground bg-primary">
-          <Boxes className="h-5 w-5" />
-        </div>
+        <img src={logoUrl} alt="Embala rapido" className="h-9 w-auto object-contain" />
         <div className="flex flex-col leading-tight">
           <span className="font-semibold text-sidebar-foreground">Embala rapido</span>
           <span className="text-[11px] text-muted-foreground">Sistema operacional</span>
@@ -27,7 +25,7 @@ export function AppSidebar() {
 
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
         {items.map((it) => {
-          const active = currentPath === it.url;
+          const active = currentPath === it.url || (it.url === "/entregas" && currentPath === "/coletas");
           return (
             <Link
               key={it.url}
