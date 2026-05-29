@@ -33,6 +33,7 @@ export interface Collect {
   id: string;
   data: string;
   fornecedor: string;
+  pedido: string;
   cidade: string;
   veiculo: string;
   responsavel: string;
@@ -67,8 +68,8 @@ const seed = (): DB => ({
     { id: id(), data: today(), cliente: "Restaurante Bella", pedido: "PED-1044", cidade: "Osasco", veiculo: "ABC-1D23", motorista: "Carlos Silva", responsavel: "Operação", valorEntrega: 140, valorCidade: 80, status: "Pendente", observacoes: "Cliente preferencial", attachments: [] },
   ],
   collects: [
-    { id: id(), data: today(), fornecedor: "Distribuidora ABC", cidade: "Campinas", veiculo: "DEF-4E56", responsavel: "Marcos Lima", horario: "09:00", observacoes: "Carga paletizada", status: "Coletado", attachments: [] },
-    { id: id(), data: today(), fornecedor: "Indústria XPTO", cidade: "Jundiaí", veiculo: "ABC-1D23", responsavel: "Carlos Silva", horario: "14:30", observacoes: "", status: "Em rota", attachments: [] },
+    { id: id(), data: today(), fornecedor: "Distribuidora ABC", pedido: "COL-2001", cidade: "Campinas", veiculo: "DEF-4E56", responsavel: "Marcos Lima", horario: "09:00", observacoes: "Carga paletizada", status: "Coletado", attachments: [] },
+    { id: id(), data: today(), fornecedor: "Indústria XPTO", pedido: "COL-2002", cidade: "Jundiaí", veiculo: "ABC-1D23", responsavel: "Carlos Silva", horario: "14:30", observacoes: "", status: "Em rota", attachments: [] },
   ],
   vehicles: [
     { id: id(), placa: "ABC-1D23", modelo: "Fiat Fiorino", tipo: "Utilitário", motorista: "Carlos Silva", status: "Em rota", observacoes: "" },
@@ -86,7 +87,7 @@ function normalizeDB(data: any): DB {
   const ensureAtt = (x: any): Attachment[] => Array.isArray(x?.attachments) ? x.attachments : [];
   return {
     deliveries: Array.isArray(data?.deliveries) ? data.deliveries.map((d: any) => ({ ...d, attachments: ensureAtt(d) })) : [],
-    collects: Array.isArray(data?.collects) ? data.collects.map((c: any) => ({ ...c, attachments: ensureAtt(c) })) : [],
+    collects: Array.isArray(data?.collects) ? data.collects.map((c: any) => ({ ...c, pedido: c.pedido ?? "", attachments: ensureAtt(c) })) : [],
     vehicles: Array.isArray(data?.vehicles) ? data.vehicles : [],
   };
 }
