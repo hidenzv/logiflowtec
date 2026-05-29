@@ -70,10 +70,10 @@ function Dashboard() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={byCity}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsla(0, 0%, 100%, 0.1)" />
-                  <XAxis dataKey="cidade" stroke="hsl(240 10% 75%)" fontSize={12} />
-                  <YAxis stroke="hsl(240 10% 75%)" fontSize={12} allowDecimals={false} />
-                  <Tooltip contentStyle={{ background: "hsl(240 13% 18%)", border: "1px solid hsla(0, 0%, 100%, 0.15)", borderRadius: 8, color: "hsl(240 10% 96%)" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsla(20, 20%, 50%, 0.15)" />
+                  <XAxis dataKey="cidade" stroke="hsl(240 6% 40%)" fontSize={12} />
+                  <YAxis stroke="hsl(240 6% 40%)" fontSize={12} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(28 100% 60% / 0.4)", borderRadius: 8, color: "hsl(240 10% 15%)" }} />
                   <Bar dataKey="total" fill="hsl(28 100% 60%)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
