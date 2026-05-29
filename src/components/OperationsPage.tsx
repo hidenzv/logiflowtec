@@ -18,15 +18,15 @@ const DELIVERY_STATUSES: DeliveryStatus[] = ["Pendente", "Em rota", "Entregue", 
 const COLLECT_STATUSES: CollectStatus[] = ["Pendente", "Em rota", "Coletado", "Cancelado"];
 
 type Operation =
-  | { kind: "Entrega"; id: string; data: string; nome: string; cidade: string; veiculo: string; responsavel: string; status: string; attachments: number; raw: Delivery }
-  | { kind: "Coleta"; id: string; data: string; nome: string; cidade: string; veiculo: string; responsavel: string; status: string; attachments: number; raw: Collect };
+  | { kind: "Entrega"; id: string; data: string; nome: string; pedido: string; cidade: string; veiculo: string; responsavel: string; status: string; attachments: number; raw: Delivery }
+  | { kind: "Coleta"; id: string; data: string; nome: string; pedido: string; cidade: string; veiculo: string; responsavel: string; status: string; attachments: number; raw: Collect };
 
 function emptyDelivery(): Omit<Delivery, "id"> {
   return { data: db.today(), cliente: "", pedido: "", cidade: "", veiculo: "", motorista: "", responsavel: "", valorEntrega: 0, valorCidade: 0, status: "Pendente", observacoes: "", attachments: [] };
 }
 
 function emptyCollect(): Omit<Collect, "id"> {
-  return { data: db.today(), fornecedor: "", cidade: "", veiculo: "", responsavel: "", horario: "", observacoes: "", status: "Pendente", attachments: [] };
+  return { data: db.today(), fornecedor: "", pedido: "", cidade: "", veiculo: "", responsavel: "", horario: "", observacoes: "", status: "Pendente", attachments: [] };
 }
 
 export function OperationsPage() {
@@ -39,13 +39,13 @@ export function OperationsPage() {
   const [confirm, setConfirm] = useState<{ kind: "Entrega" | "Coleta"; id: string } | null>(null);
 
   const operations = useMemo<Operation[]>(() => {
-    const ds: Operation[] = deliveries.map((d) => ({ kind: "Entrega", id: d.id, data: d.data, nome: d.cliente || d.pedido || "Entrega sem cliente", cidade: d.cidade, veiculo: d.veiculo, responsavel: d.motorista || d.responsavel, status: d.status, attachments: d.attachments.length, raw: d }));
-    const cs: Operation[] = collects.map((c) => ({ kind: "Coleta", id: c.id, data: c.data, nome: c.fornecedor || "Coleta sem fornecedor", cidade: c.cidade, veiculo: c.veiculo, responsavel: c.responsavel, status: c.status, attachments: c.attachments.length, raw: c }));
+    const ds: Operation[] = deliveries.map((d) => ({ kind: "Entrega", id: d.id, data: d.data, nome: d.cliente || "Entrega sem cliente", pedido: d.pedido, cidade: d.cidade, veiculo: d.veiculo, responsavel: d.motorista || d.responsavel, status: d.status, attachments: d.attachments.length, raw: d }));
+    const cs: Operation[] = collects.map((c) => ({ kind: "Coleta", id: c.id, data: c.data, nome: c.fornecedor || "Coleta sem fornecedor", pedido: c.pedido || "", cidade: c.cidade, veiculo: c.veiculo, responsavel: c.responsavel, status: c.status, attachments: c.attachments.length, raw: c }));
     const ql = q.toLowerCase().trim();
     return [...ds, ...cs]
       .filter((op) => typeFilter === "Todos" || op.kind === typeFilter)
       .filter((op) => statusFilter === "Todos" || op.status === statusFilter)
-      .filter((op) => !ql || [op.kind, op.nome, op.cidade, op.veiculo, op.responsavel, op.status].some((v) => v.toLowerCase().includes(ql)))
+      .filter((op) => !ql || [op.kind, op.nome, op.pedido, op.cidade, op.veiculo, op.responsavel, op.status].some((v) => v.toLowerCase().includes(ql)))
       .sort((a, b) => b.data.localeCompare(a.data));
   }, [deliveries, collects, q, typeFilter, statusFilter]);
 
@@ -58,8 +58,8 @@ export function OperationsPage() {
   return (
     <div>
       <PageHeader
-        title="Entregas e Coletas"
-        description="Uma única tela para cadastrar, acompanhar, finalizar e anexar romaneios, fotos e comprovantes."
+        title="Movimentações"
+        description="Tela única para cadastrar, acompanhar e finalizar entregas e coletas, com anexos de romaneios e comprovantes."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setDeliveryModal({ open: true })} className="gap-2"><PackagePlus className="h-4 w-4" /> Nova entrega</Button>
@@ -97,7 +97,10 @@ export function OperationsPage() {
                   <tr key={`${op.kind}-${op.id}`} className="border-t border-border/70 hover:bg-accent/35">
                     <td className="px-3 py-3"><span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">{op.kind}</span></td>
                     <td className="px-3 py-3 text-muted-foreground">{op.data}</td>
-                    <td className="px-3 py-3 font-medium">{op.nome}</td>
+                    <td className="px-3 py-3">
+                      <div className="font-medium text-foreground">{op.nome}</div>
+                      {op.pedido && <div className="text-xs text-muted-foreground">Pedido: <span className="font-mono font-semibold text-primary">{op.pedido}</span></div>}
+                    </td>
                     <td className="px-3 py-3">{op.cidade}</td>
                     <td className="px-3 py-3">{op.veiculo}</td>
                     <td className="px-3 py-3">{op.responsavel || "—"}</td>
@@ -142,7 +145,7 @@ function CollectModal({ open, editing, onClose }: { open: boolean; editing?: Col
   useEffect(() => { if (open) setForm(editing ? { ...editing } : emptyCollect()); }, [open, editing?.id]);
   const set = <K extends keyof Omit<Collect, "id">>(k: K, v: Omit<Collect, "id">[K]) => setForm((s) => ({ ...s, [k]: v }));
   const save = () => { if (!form.fornecedor.trim()) { toast.error("Informe o fornecedor"); return; } editing ? db.updateCollect({ ...editing, ...form, attachments: live?.attachments ?? form.attachments }) : db.addCollect(form); toast.success(editing ? "Coleta atualizada" : "Coleta adicionada"); onClose(); };
-  return <OperationModal open={open} title={editing ? "Editar coleta" : "Nova coleta"} onClose={onClose} onSave={save} saveLabel={editing ? "Salvar alterações" : "Adicionar"}><div className="grid grid-cols-1 gap-4 md:grid-cols-2"><Field label="Data"><Input type="date" value={form.data} onChange={(e) => set("data", e.target.value)} /></Field><Field label="Horário"><Input type="time" value={form.horario} onChange={(e) => set("horario", e.target.value)} /></Field><Field label="Fornecedor"><Input value={form.fornecedor} onChange={(e) => set("fornecedor", e.target.value)} /></Field><Field label="Cidade"><Input value={form.cidade} onChange={(e) => set("cidade", e.target.value)} /></Field><Field label="Veículo"><Input value={form.veiculo} onChange={(e) => set("veiculo", e.target.value)} /></Field><Field label="Responsável"><Input value={form.responsavel} onChange={(e) => set("responsavel", e.target.value)} /></Field><Field label="Status"><select className={selectCls} value={form.status} onChange={(e) => set("status", e.target.value as CollectStatus)}>{COLLECT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select></Field><div className="md:col-span-2"><Field label="Observações"><Textarea rows={3} value={form.observacoes} onChange={(e) => set("observacoes", e.target.value)} /></Field></div></div>{editing && live ? <AttachmentsBlock><AttachmentsManager attachments={live.attachments} onAdd={(a) => db.addCollectAttachment(editing.id, a)} onRemove={(id) => db.removeCollectAttachment(editing.id, id)} /></AttachmentsBlock> : <SaveHint />}</OperationModal>;
+  return <OperationModal open={open} title={editing ? "Editar coleta" : "Nova coleta"} onClose={onClose} onSave={save} saveLabel={editing ? "Salvar alterações" : "Adicionar"}><div className="grid grid-cols-1 gap-4 md:grid-cols-2"><Field label="Data"><Input type="date" value={form.data} onChange={(e) => set("data", e.target.value)} /></Field><Field label="Horário"><Input type="time" value={form.horario} onChange={(e) => set("horario", e.target.value)} /></Field><Field label="Fornecedor"><Input value={form.fornecedor} onChange={(e) => set("fornecedor", e.target.value)} /></Field><Field label="Pedido"><Input value={form.pedido} onChange={(e) => set("pedido", e.target.value)} placeholder="COL-2001" /></Field><Field label="Cidade"><Input value={form.cidade} onChange={(e) => set("cidade", e.target.value)} /></Field><Field label="Veículo"><Input value={form.veiculo} onChange={(e) => set("veiculo", e.target.value)} /></Field><Field label="Responsável"><Input value={form.responsavel} onChange={(e) => set("responsavel", e.target.value)} /></Field><Field label="Status"><select className={selectCls} value={form.status} onChange={(e) => set("status", e.target.value as CollectStatus)}>{COLLECT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select></Field><div className="md:col-span-2"><Field label="Observações"><Textarea rows={3} value={form.observacoes} onChange={(e) => set("observacoes", e.target.value)} /></Field></div></div>{editing && live ? <AttachmentsBlock><AttachmentsManager attachments={live.attachments} onAdd={(a) => db.addCollectAttachment(editing.id, a)} onRemove={(id) => db.removeCollectAttachment(editing.id, id)} /></AttachmentsBlock> : <SaveHint />}</OperationModal>;
 }
 
 function OperationModal({ open, title, children, saveLabel, onClose, onSave }: { open: boolean; title: string; children: ReactNode; saveLabel: string; onClose: () => void; onSave: () => void }) {
