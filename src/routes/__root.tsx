@@ -61,7 +61,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className="dark">
+    <html lang="pt-BR">
       <head><HeadContent /></head>
       <body>{children}<Scripts /></body>
     </html>
@@ -79,7 +79,7 @@ function RootComponent() {
             <Outlet />
           </div>
         </main>
-        <Toaster richColors position="top-right" theme="dark" />
+        <Toaster richColors position="top-right" />
       </div>
     </QueryClientProvider>
   );

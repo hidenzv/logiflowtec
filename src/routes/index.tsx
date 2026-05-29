@@ -70,10 +70,10 @@ function Dashboard() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={byCity}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsla(0, 0%, 100%, 0.1)" />
-                  <XAxis dataKey="cidade" stroke="hsl(240 10% 75%)" fontSize={12} />
-                  <YAxis stroke="hsl(240 10% 75%)" fontSize={12} allowDecimals={false} />
-                  <Tooltip contentStyle={{ background: "hsl(240 13% 18%)", border: "1px solid hsla(0, 0%, 100%, 0.15)", borderRadius: 8, color: "hsl(240 10% 96%)" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsla(20, 20%, 50%, 0.15)" />
+                  <XAxis dataKey="cidade" stroke="hsl(240 6% 40%)" fontSize={12} />
+                  <YAxis stroke="hsl(240 6% 40%)" fontSize={12} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(28 100% 60% / 0.4)", borderRadius: 8, color: "hsl(240 10% 15%)" }} />
                   <Bar dataKey="total" fill="hsl(28 100% 60%)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -90,8 +90,8 @@ function Dashboard() {
                   <Pie data={byStatus} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={3}>
                     {byStatus.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
-                  <Legend wrapperStyle={{ fontSize: 12, color: "hsl(240 10% 85%)" }} />
-                  <Tooltip contentStyle={{ background: "hsl(240 13% 18%)", border: "1px solid hsla(0, 0%, 100%, 0.15)", borderRadius: 8, color: "hsl(240 10% 96%)" }} />
+                  <Legend wrapperStyle={{ fontSize: 12, color: "hsl(240 10% 25%)" }} />
+                  <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(28 100% 60% / 0.4)", borderRadius: 8, color: "hsl(240 10% 15%)" }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -118,7 +118,10 @@ function Dashboard() {
                 {recent.map(d => (
                   <tr key={d.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
                     <td className="py-3 pr-4 text-muted-foreground">{d.data}</td>
-                    <td className="py-3 pr-4 font-medium">{d.cliente}</td>
+                    <td className="py-3 pr-4">
+                      <div className="font-medium text-foreground">{d.cliente}</div>
+                      {d.pedido && <div className="text-xs text-muted-foreground">Pedido: <span className="font-mono font-semibold text-primary">{d.pedido}</span></div>}
+                    </td>
                     <td className="py-3 pr-4">{d.cidade}</td>
                     <td className="py-3 pr-4">{d.motorista}</td>
                     <td className="py-3 pr-4">{(d.valorEntrega + d.valorCidade).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
