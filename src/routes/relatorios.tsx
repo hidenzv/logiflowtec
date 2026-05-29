@@ -82,7 +82,10 @@ function Page() {
                 {filtered.map(d => (
                   <tr key={d.id} className="border-b border-border/50 hover:bg-muted/30">
                     <td className="py-2 pr-3 text-muted-foreground">{d.data}</td>
-                    <td className="py-2 pr-3 font-medium">{d.cliente}</td>
+                    <td className="py-2 pr-3">
+                      <div className="font-medium text-foreground">{d.cliente}</div>
+                      {d.pedido && <div className="text-xs text-muted-foreground">Pedido: <span className="font-mono font-semibold text-primary">{d.pedido}</span></div>}
+                    </td>
                     <td className="py-2 pr-3">{d.cidade}</td>
                     <td className="py-2 pr-3">{d.veiculo}</td>
                     <td className="py-2 pr-3">{d.motorista}</td>

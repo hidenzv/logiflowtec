@@ -118,7 +118,10 @@ function Dashboard() {
                 {recent.map(d => (
                   <tr key={d.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
                     <td className="py-3 pr-4 text-muted-foreground">{d.data}</td>
-                    <td className="py-3 pr-4 font-medium">{d.cliente}</td>
+                    <td className="py-3 pr-4">
+                      <div className="font-medium text-foreground">{d.cliente}</div>
+                      {d.pedido && <div className="text-xs text-muted-foreground">Pedido: <span className="font-mono font-semibold text-primary">{d.pedido}</span></div>}
+                    </td>
                     <td className="py-3 pr-4">{d.cidade}</td>
                     <td className="py-3 pr-4">{d.motorista}</td>
                     <td className="py-3 pr-4">{(d.valorEntrega + d.valorCidade).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
