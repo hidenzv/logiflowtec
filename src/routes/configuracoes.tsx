@@ -268,11 +268,32 @@ function Page() {
         </Card>
 
         <Card className="bg-card border-border">
+          <CardHeader><CardTitle className="text-base">Logo do sistema</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">A logo aparece na tela inicial, menu lateral, cabeçalho e nos relatórios exportados.</p>
+            <div className="flex items-center gap-4 rounded-lg border border-border bg-muted/30 p-4">
+              <div className="flex h-20 w-20 items-center justify-center rounded-md bg-white">
+                <img src={logo} alt="Logo atual" className="max-h-16 max-w-16 object-contain" />
+              </div>
+              <div className="flex-1 space-y-2">
+                <p className="text-sm font-medium">{isCustom ? "Logo personalizada ativa" : "Logo padrão do sistema"}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => logoRef.current?.click()} className="gap-2"><ImageIcon className="h-4 w-4" /> Trocar logo</Button>
+                  {isCustom && <Button variant="outline" onClick={() => { logoStore.reset(); toast.success("Logo restaurada"); }} className="gap-2"><RotateCcw className="h-4 w-4" /> Restaurar padrão</Button>}
+                  <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); e.target.value = ""; }} />
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Recomendado: PNG ou JPG quadrado (até 512×512). A imagem é redimensionada automaticamente.</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
             <p>Sistema operacional para controle de entregas, coletas e veículos.</p>
             <p>Funciona 100% offline. Os dados são salvos automaticamente no seu dispositivo.</p>
-            <p className="text-xs">Versão 1.1 — Equipe TI Embala rapido.</p>
+            <p className="text-xs">Versão 1.2 — Equipe TI Embala rapido.</p>
           </CardContent>
         </Card>
       </div>
