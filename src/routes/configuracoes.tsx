@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { db, useDB, type Delivery, type DeliveryStatus } from "@/lib/store";
+import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useRef } from "react";
 import * as XLSX from "xlsx";
@@ -64,7 +65,35 @@ function parseExcelDate(v: unknown): string {
 function Page() {
   const fileRef = useRef<HTMLInputElement>(null);
   const xlsxRef = useRef<HTMLInputElement>(null);
+  const logoRef = useRef<HTMLInputElement>(null);
   const { deliveries, collects } = useDB();
+  const logo = useLogo();
+  const isCustom = useIsCustomLogo();
+
+  function handleLogoUpload(file: File) {
+    if (!file.type.startsWith("image/")) { toast.error("Selecione uma imagem (PNG ou JPG)"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 512;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = c.getContext("2d");
+        if (!ctx) { logoStore.set(String(reader.result)); toast.success("Logo atualizada"); return; }
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const isPng = file.type === "image/png";
+        logoStore.set(c.toDataURL(isPng ? "image/png" : "image/jpeg", 0.92));
+        toast.success("Logo atualizada em todo o sistema");
+      };
+      img.onerror = () => { logoStore.set(String(reader.result)); toast.success("Logo atualizada"); };
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => toast.error("Falha ao ler imagem");
+    reader.readAsDataURL(file);
+  }
 
   function exportData() {
     const blob = new Blob([db.exportJSON()], { type: "application/json" });
@@ -239,11 +268,32 @@ function Page() {
         </Card>
 
         <Card className="bg-card border-border">
+          <CardHeader><CardTitle className="text-base">Logo do sistema</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">A logo aparece na tela inicial, menu lateral, cabeçalho e nos relatórios exportados.</p>
+            <div className="flex items-center gap-4 rounded-lg border border-border bg-muted/30 p-4">
+              <div className="flex h-20 w-20 items-center justify-center rounded-md bg-white">
+                <img src={logo} alt="Logo atual" className="max-h-16 max-w-16 object-contain" />
+              </div>
+              <div className="flex-1 space-y-2">
+                <p className="text-sm font-medium">{isCustom ? "Logo personalizada ativa" : "Logo padrão do sistema"}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => logoRef.current?.click()} className="gap-2"><ImageIcon className="h-4 w-4" /> Trocar logo</Button>
+                  {isCustom && <Button variant="outline" onClick={() => { logoStore.reset(); toast.success("Logo restaurada"); }} className="gap-2"><RotateCcw className="h-4 w-4" /> Restaurar padrão</Button>}
+                  <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); e.target.value = ""; }} />
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Recomendado: PNG ou JPG quadrado (até 512×512). A imagem é redimensionada automaticamente.</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
             <p>Sistema operacional para controle de entregas, coletas e veículos.</p>
             <p>Funciona 100% offline. Os dados são salvos automaticamente no seu dispositivo.</p>
-            <p className="text-xs">Versão 1.1 — Equipe TI Embala rapido.</p>
+            <p className="text-xs">Versão 1.2 — Equipe TI Embala rapido.</p>
           </CardContent>
         </Card>
       </div>
