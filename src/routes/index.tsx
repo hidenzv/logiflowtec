@@ -43,10 +43,15 @@ function Dashboard() {
     deliveries.reduce<Record<string, number>>((acc, d) => { acc[d.cidade] = (acc[d.cidade] || 0) + 1; return acc; }, {})
   ).map(([cidade, total]) => ({ cidade, total })).slice(0, 6);
 
-  const byStatus = ["Pendente", "Em rota", "Entregue", "Cancelado"].map(s => ({
-    name: s, value: deliveries.filter(d => d.status === s).length,
-  })).filter(x => x.value > 0);
-  const COLORS = ["hsl(45 95% 60%)", "hsl(210 80% 60%)", "hsl(150 60% 55%)", "hsl(15 80% 55%)"];
+  const statusGroups = [
+    { name: "Pendente", value: deliveries.filter(d => d.status === "Pendente").length + collects.filter(c => c.status === "Pendente").length },
+    { name: "Em rota", value: deliveries.filter(d => d.status === "Em rota").length + collects.filter(c => c.status === "Em rota").length },
+    { name: "Entregue", value: deliveries.filter(d => d.status === "Entregue").length },
+    { name: "Coletado", value: collects.filter(c => c.status === "Coletado").length },
+    { name: "Cancelado", value: deliveries.filter(d => d.status === "Cancelado").length + collects.filter(c => c.status === "Cancelado").length },
+  ];
+  const byStatus = statusGroups.filter(x => x.value > 0);
+  const COLORS = ["hsl(45 95% 60%)", "hsl(210 80% 60%)", "hsl(150 60% 55%)", "hsl(28 100% 60%)", "hsl(15 80% 55%)"];
 
   const recent = [...deliveries].slice(0, 6);
 
