@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, Truck, BarChart3, Settings, ArrowLeftRight } from "lucide-react";
-import logoUrl from "@/assets/embalarapido-logo.png";
+import { Logo } from "@/components/Logo";
 
 const items = [
   { title: "Painel", url: "/", icon: LayoutDashboard },
@@ -17,7 +17,7 @@ export function TopNav() {
     <header className="sticky top-0 z-40 bg-card border-b border-border">
       <div className="max-w-[1400px] mx-auto h-16 px-6 flex items-center gap-8">
         <Link to="/" className="flex items-center gap-2.5 shrink-0">
-          <img src={logoUrl} alt="Embala rapido" className="h-9 w-auto object-contain" />
+          <Logo />
           <span className="font-semibold text-foreground tracking-tight hidden sm:inline">Embala rapido</span>
         </Link>
 

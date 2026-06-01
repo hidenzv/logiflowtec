@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, Truck, BarChart3, Settings, ArrowLeftRight } from "lucide-react";
-import logoUrl from "@/assets/embalarapido-logo.png";
+import { Logo } from "@/components/Logo";
 
 const items = [
   { title: "Painel de controle", url: "/", icon: LayoutDashboard },
@@ -16,7 +16,7 @@ export function AppSidebar() {
   return (
     <aside className="w-64 shrink-0 bg-sidebar border-r border-sidebar-border flex flex-col">
       <div className="h-16 flex items-center gap-3 px-5 border-b border-sidebar-border">
-        <img src={logoUrl} alt="Embala rapido" className="h-9 w-auto object-contain" />
+        <Logo />
         <div className="flex flex-col leading-tight">
           <span className="font-semibold text-sidebar-foreground">Embala rapido</span>
           <span className="text-[11px] text-muted-foreground">Sistema operacional</span>
