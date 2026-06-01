@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { db, useDB, type Delivery, type DeliveryStatus } from "@/lib/store";
+import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useRef } from "react";
 import * as XLSX from "xlsx";
@@ -64,7 +65,35 @@ function parseExcelDate(v: unknown): string {
 function Page() {
   const fileRef = useRef<HTMLInputElement>(null);
   const xlsxRef = useRef<HTMLInputElement>(null);
+  const logoRef = useRef<HTMLInputElement>(null);
   const { deliveries, collects } = useDB();
+  const logo = useLogo();
+  const isCustom = useIsCustomLogo();
+
+  function handleLogoUpload(file: File) {
+    if (!file.type.startsWith("image/")) { toast.error("Selecione uma imagem (PNG ou JPG)"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 512;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = c.getContext("2d");
+        if (!ctx) { logoStore.set(String(reader.result)); toast.success("Logo atualizada"); return; }
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const isPng = file.type === "image/png";
+        logoStore.set(c.toDataURL(isPng ? "image/png" : "image/jpeg", 0.92));
+        toast.success("Logo atualizada em todo o sistema");
+      };
+      img.onerror = () => { logoStore.set(String(reader.result)); toast.success("Logo atualizada"); };
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => toast.error("Falha ao ler imagem");
+    reader.readAsDataURL(file);
+  }
 
   function exportData() {
     const blob = new Blob([db.exportJSON()], { type: "application/json" });
