@@ -8,6 +8,7 @@ import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, Rotate
 import { toast } from "sonner";
 import { useRef } from "react";
 import * as XLSX from "xlsx";
+import { PdfReportCard } from "@/components/PdfReportCard";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — Embala rapido" }] }),
@@ -287,6 +288,8 @@ function Page() {
             <p className="text-xs text-muted-foreground">Recomendado: PNG ou JPG quadrado (até 512×512). A imagem é redimensionada automaticamente.</p>
           </CardContent>
         </Card>
+
+        <PdfReportCard />
 
         <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
