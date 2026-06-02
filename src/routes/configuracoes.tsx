@@ -289,6 +289,8 @@ function Page() {
           </CardContent>
         </Card>
 
+        <PdfReportCard />
+
         <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
