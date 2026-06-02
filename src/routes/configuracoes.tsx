@@ -8,6 +8,7 @@ import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, Rotate
 import { toast } from "sonner";
 import { useRef } from "react";
 import * as XLSX from "xlsx";
+import { PdfReportCard } from "@/components/PdfReportCard";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — Embala rapido" }] }),
