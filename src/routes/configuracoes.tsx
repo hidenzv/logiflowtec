@@ -4,14 +4,13 @@ import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown, FileText, Image as ImageIcon, RotateCcw } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { lazy, Suspense, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 type XlsxModule = typeof import("xlsx");
 
 let xlsxModulePromise: Promise<XlsxModule> | null = null;
-const PdfReportCard = lazy(() => import("@/components/PdfReportCard").then((m) => ({ default: m.PdfReportCard })));
 
 function loadXlsx() {
   xlsxModulePromise ??= import("xlsx");
@@ -77,7 +76,6 @@ function Page() {
   const xlsxRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
   const [isExcelBusy, setIsExcelBusy] = useState(false);
-  const [showPdfTools, setShowPdfTools] = useState(false);
   const { deliveries, collects } = useDB();
   const logo = useLogo();
   const isCustom = useIsCustomLogo();
@@ -312,14 +310,6 @@ function Page() {
           </CardContent>
         </Card>
 
-        {showPdfTools ? (
-          <Suspense fallback={<PdfReportFallback />}>
-            <PdfReportCard />
-          </Suspense>
-        ) : (
-          <PdfReportLauncher onOpen={() => setShowPdfTools(true)} />
-        )}
-
         <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
@@ -330,27 +320,6 @@ function Page() {
         </Card>
       </div>
     </div>
-  );
-}
-
-function PdfReportLauncher({ onOpen }: { onOpen: () => void }) {
-  return (
-    <Card className="bg-card border-border lg:col-span-2">
-      <CardHeader><CardTitle className="text-base flex items-center gap-2"><FileText className="h-4 w-4 text-primary" /> Gerar Relatório PDF</CardTitle></CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground">Abra o exportador somente quando precisar gerar, visualizar, baixar ou imprimir relatórios.</p>
-        <Button onClick={onOpen} className="gap-2"><FileText className="h-4 w-4" /> Abrir exportador PDF</Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function PdfReportFallback() {
-  return (
-    <Card className="bg-card border-border lg:col-span-2">
-      <CardHeader><CardTitle className="text-base">Gerar Relatório PDF</CardTitle></CardHeader>
-      <CardContent className="text-sm text-muted-foreground">Carregando exportador de PDF...</CardContent>
-    </Card>
   );
 }
 
