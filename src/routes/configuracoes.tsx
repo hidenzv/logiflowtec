@@ -273,11 +273,12 @@ function Page() {
               O sistema reconhece automaticamente colunas como <span className="font-mono">DIA, CLIENTE, PEDIDO, CIDADE, VEÍCULO, ENTREGADOR, TIPO</span> mesmo em planilhas com cabeçalhos diferentes.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={exportRomaneio} className="gap-2"><FileSpreadsheet className="h-4 w-4" /> Exportar Romaneio (.xlsx)</Button>
-              <Button variant="outline" onClick={downloadTemplate} className="gap-2"><FileDown className="h-4 w-4" /> Baixar modelo</Button>
-              <Button variant="secondary" onClick={() => xlsxRef.current?.click()} className="gap-2"><Upload className="h-4 w-4" /> Importar planilha</Button>
+              <Button onClick={exportRomaneio} disabled={isExcelBusy} className="gap-2"><FileSpreadsheet className="h-4 w-4" /> Exportar Romaneio (.xlsx)</Button>
+              <Button variant="outline" onClick={downloadTemplate} disabled={isExcelBusy} className="gap-2"><FileDown className="h-4 w-4" /> Baixar modelo</Button>
+              <Button variant="secondary" onClick={() => xlsxRef.current?.click()} disabled={isExcelBusy} className="gap-2"><Upload className="h-4 w-4" /> Importar planilha</Button>
               <input ref={xlsxRef} type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importExcel(f); e.target.value = ""; }} />
             </div>
+            {isExcelBusy && <p className="text-xs text-muted-foreground">Preparando planilha...</p>}
             <div className="border-t border-border pt-4 space-y-2">
               <p className="text-sm font-medium text-foreground">Backup completo (JSON)</p>
               <div className="flex flex-wrap gap-2">
@@ -310,7 +311,9 @@ function Page() {
           </CardContent>
         </Card>
 
-        <PdfReportCard />
+        <Suspense fallback={<PdfReportFallback />}>
+          <PdfReportCard />
+        </Suspense>
 
         <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
@@ -322,6 +325,15 @@ function Page() {
         </Card>
       </div>
     </div>
+  );
+}
+
+function PdfReportFallback() {
+  return (
+    <Card className="bg-card border-border lg:col-span-2">
+      <CardHeader><CardTitle className="text-base">Gerar Relatório PDF</CardTitle></CardHeader>
+      <CardContent className="text-sm text-muted-foreground">Carregando exportador de PDF...</CardContent>
+    </Card>
   );
 }
 
