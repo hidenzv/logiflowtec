@@ -124,26 +124,32 @@ function Page() {
     reader.readAsText(file);
   }
 
-  function downloadTemplate() {
-    buildRomaneioXlsx([
+  async function downloadTemplate() {
+    setIsExcelBusy(true);
+    const XLSX = await loadXlsx();
+    buildRomaneioXlsx(XLSX, [
       ["2026-05-18", "Andrea", "Bolhas", "Americana", "Caminhão", "Gabriel", "Ramos", "Entrega", ""],
       ["2026-05-18", "Loja", "Retirada", "Americana", "Caminhão", "Gabriel", "Ramos", "Coleta", ""],
     ], "modelo_romaneio_embalarapido.xlsx");
+    setIsExcelBusy(false);
     toast.success("Modelo baixado");
   }
 
-  function exportRomaneio() {
+  async function exportRomaneio() {
     const rowsD = deliveries.map((d) => [d.data, d.cliente, d.pedido, d.cidade, d.veiculo, d.responsavel, d.motorista, "Entrega", d.observacoes]);
     const rowsC = collects.map((c) => [c.data, c.fornecedor, c.pedido, c.cidade, c.veiculo, c.responsavel, c.responsavel, "Coleta", c.observacoes]);
     const all = [...rowsD, ...rowsC].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     if (!all.length) { toast.error("Nada para exportar"); return; }
+    setIsExcelBusy(true);
+    const XLSX = await loadXlsx();
     const today = new Date();
     const stamp = today.toISOString().slice(0, 10);
-    buildRomaneioXlsx(all, `romaneio_embalarapido_${stamp}.xlsx`);
+    buildRomaneioXlsx(XLSX, all, `romaneio_embalarapido_${stamp}.xlsx`);
+    setIsExcelBusy(false);
     toast.success(`${all.length} movimentação(ões) exportada(s)`);
   }
 
-  function buildRomaneioXlsx(rows: (string | number)[][], filename: string) {
+  function buildRomaneioXlsx(XLSX: XlsxModule, rows: (string | number)[][], filename: string) {
     const headers = ["DIA", "CLIENTE", "PEDIDO", "CIDADE", "VEICULO", "EXPEDIÇÃO", "ENTREGADOR", "TIPO", "OBSERVAÇÕES"];
     const dates = rows.map((r) => String(r[0])).filter(Boolean).sort();
     const periodo = dates.length ? `${formatBr(dates[0])} a ${formatBr(dates[dates.length - 1])}` : "—";
