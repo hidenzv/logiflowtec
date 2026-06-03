@@ -52,8 +52,9 @@ function detectField(headerNorm: string): string | null {
 function parseExcelDate(v: unknown): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "number") {
-    const d = XLSX.SSF.parse_date_code(v);
-    if (d) return `${String(d.y).padStart(4, "0")}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+    const d = new Date(Date.UTC(1899, 11, 30));
+    d.setUTCDate(d.getUTCDate() + Math.floor(v));
+    return d.toISOString().slice(0, 10);
   }
   if (typeof v === "string" && v.trim()) {
     const s = v.trim();
@@ -75,6 +76,7 @@ function Page() {
   const fileRef = useRef<HTMLInputElement>(null);
   const xlsxRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
+  const [isExcelBusy, setIsExcelBusy] = useState(false);
   const { deliveries, collects } = useDB();
   const logo = useLogo();
   const isCustom = useIsCustomLogo();
