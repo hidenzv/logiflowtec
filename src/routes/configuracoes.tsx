@@ -4,11 +4,19 @@ import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, FileText, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { useRef } from "react";
-import * as XLSX from "xlsx";
-import { PdfReportCard } from "@/components/PdfReportCard";
+import { lazy, Suspense, useRef, useState } from "react";
+
+type XlsxModule = typeof import("xlsx");
+
+let xlsxModulePromise: Promise<XlsxModule> | null = null;
+const PdfReportCard = lazy(() => import("@/components/PdfReportCard").then((m) => ({ default: m.PdfReportCard })));
+
+function loadXlsx() {
+  xlsxModulePromise ??= import("xlsx");
+  return xlsxModulePromise;
+}
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — Embala rapido" }] }),
@@ -44,8 +52,9 @@ function detectField(headerNorm: string): string | null {
 function parseExcelDate(v: unknown): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "number") {
-    const d = XLSX.SSF.parse_date_code(v);
-    if (d) return `${String(d.y).padStart(4, "0")}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+    const d = new Date(Date.UTC(1899, 11, 30));
+    d.setUTCDate(d.getUTCDate() + Math.floor(v));
+    return d.toISOString().slice(0, 10);
   }
   if (typeof v === "string" && v.trim()) {
     const s = v.trim();
@@ -67,6 +76,8 @@ function Page() {
   const fileRef = useRef<HTMLInputElement>(null);
   const xlsxRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
+  const [isExcelBusy, setIsExcelBusy] = useState(false);
+  const [showPdfTools, setShowPdfTools] = useState(false);
   const { deliveries, collects } = useDB();
   const logo = useLogo();
   const isCustom = useIsCustomLogo();
@@ -114,26 +125,32 @@ function Page() {
     reader.readAsText(file);
   }
 
-  function downloadTemplate() {
-    buildRomaneioXlsx([
+  async function downloadTemplate() {
+    setIsExcelBusy(true);
+    const XLSX = await loadXlsx();
+    buildRomaneioXlsx(XLSX, [
       ["2026-05-18", "Andrea", "Bolhas", "Americana", "Caminhão", "Gabriel", "Ramos", "Entrega", ""],
       ["2026-05-18", "Loja", "Retirada", "Americana", "Caminhão", "Gabriel", "Ramos", "Coleta", ""],
     ], "modelo_romaneio_embalarapido.xlsx");
+    setIsExcelBusy(false);
     toast.success("Modelo baixado");
   }
 
-  function exportRomaneio() {
+  async function exportRomaneio() {
     const rowsD = deliveries.map((d) => [d.data, d.cliente, d.pedido, d.cidade, d.veiculo, d.responsavel, d.motorista, "Entrega", d.observacoes]);
     const rowsC = collects.map((c) => [c.data, c.fornecedor, c.pedido, c.cidade, c.veiculo, c.responsavel, c.responsavel, "Coleta", c.observacoes]);
     const all = [...rowsD, ...rowsC].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     if (!all.length) { toast.error("Nada para exportar"); return; }
+    setIsExcelBusy(true);
+    const XLSX = await loadXlsx();
     const today = new Date();
     const stamp = today.toISOString().slice(0, 10);
-    buildRomaneioXlsx(all, `romaneio_embalarapido_${stamp}.xlsx`);
+    buildRomaneioXlsx(XLSX, all, `romaneio_embalarapido_${stamp}.xlsx`);
+    setIsExcelBusy(false);
     toast.success(`${all.length} movimentação(ões) exportada(s)`);
   }
 
-  function buildRomaneioXlsx(rows: (string | number)[][], filename: string) {
+  function buildRomaneioXlsx(XLSX: XlsxModule, rows: (string | number)[][], filename: string) {
     const headers = ["DIA", "CLIENTE", "PEDIDO", "CIDADE", "VEICULO", "EXPEDIÇÃO", "ENTREGADOR", "TIPO", "OBSERVAÇÕES"];
     const dates = rows.map((r) => String(r[0])).filter(Boolean).sort();
     const periodo = dates.length ? `${formatBr(dates[0])} a ${formatBr(dates[dates.length - 1])}` : "—";
@@ -164,8 +181,10 @@ function Page() {
 
   function importExcel(file: File) {
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
+      setIsExcelBusy(true);
       try {
+        const XLSX = await loadXlsx();
         const data = new Uint8Array(ev.target?.result as ArrayBuffer);
         const wb = XLSX.read(data, { type: "array" });
         const ws = wb.Sheets[wb.SheetNames[0]];
@@ -235,8 +254,11 @@ function Page() {
       } catch (err) {
         console.error(err);
         toast.error("Não foi possível ler a planilha.");
+      } finally {
+        setIsExcelBusy(false);
       }
     };
+    reader.onerror = () => { setIsExcelBusy(false); toast.error("Não foi possível ler a planilha."); };
     reader.readAsArrayBuffer(file);
   }
 
@@ -252,11 +274,12 @@ function Page() {
               O sistema reconhece automaticamente colunas como <span className="font-mono">DIA, CLIENTE, PEDIDO, CIDADE, VEÍCULO, ENTREGADOR, TIPO</span> mesmo em planilhas com cabeçalhos diferentes.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={exportRomaneio} className="gap-2"><FileSpreadsheet className="h-4 w-4" /> Exportar Romaneio (.xlsx)</Button>
-              <Button variant="outline" onClick={downloadTemplate} className="gap-2"><FileDown className="h-4 w-4" /> Baixar modelo</Button>
-              <Button variant="secondary" onClick={() => xlsxRef.current?.click()} className="gap-2"><Upload className="h-4 w-4" /> Importar planilha</Button>
+              <Button onClick={exportRomaneio} disabled={isExcelBusy} className="gap-2"><FileSpreadsheet className="h-4 w-4" /> Exportar Romaneio (.xlsx)</Button>
+              <Button variant="outline" onClick={downloadTemplate} disabled={isExcelBusy} className="gap-2"><FileDown className="h-4 w-4" /> Baixar modelo</Button>
+              <Button variant="secondary" onClick={() => xlsxRef.current?.click()} disabled={isExcelBusy} className="gap-2"><Upload className="h-4 w-4" /> Importar planilha</Button>
               <input ref={xlsxRef} type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importExcel(f); e.target.value = ""; }} />
             </div>
+            {isExcelBusy && <p className="text-xs text-muted-foreground">Preparando planilha...</p>}
             <div className="border-t border-border pt-4 space-y-2">
               <p className="text-sm font-medium text-foreground">Backup completo (JSON)</p>
               <div className="flex flex-wrap gap-2">
@@ -289,7 +312,13 @@ function Page() {
           </CardContent>
         </Card>
 
-        <PdfReportCard />
+        {showPdfTools ? (
+          <Suspense fallback={<PdfReportFallback />}>
+            <PdfReportCard />
+          </Suspense>
+        ) : (
+          <PdfReportLauncher onOpen={() => setShowPdfTools(true)} />
+        )}
 
         <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
@@ -301,6 +330,27 @@ function Page() {
         </Card>
       </div>
     </div>
+  );
+}
+
+function PdfReportLauncher({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Card className="bg-card border-border lg:col-span-2">
+      <CardHeader><CardTitle className="text-base flex items-center gap-2"><FileText className="h-4 w-4 text-primary" /> Gerar Relatório PDF</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">Abra o exportador somente quando precisar gerar, visualizar, baixar ou imprimir relatórios.</p>
+        <Button onClick={onOpen} className="gap-2"><FileText className="h-4 w-4" /> Abrir exportador PDF</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PdfReportFallback() {
+  return (
+    <Card className="bg-card border-border lg:col-span-2">
+      <CardHeader><CardTitle className="text-base">Gerar Relatório PDF</CardTitle></CardHeader>
+      <CardContent className="text-sm text-muted-foreground">Carregando exportador de PDF...</CardContent>
+    </Card>
   );
 }
 
