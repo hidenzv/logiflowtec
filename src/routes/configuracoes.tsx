@@ -180,8 +180,10 @@ function Page() {
 
   function importExcel(file: File) {
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
+      setIsExcelBusy(true);
       try {
+        const XLSX = await loadXlsx();
         const data = new Uint8Array(ev.target?.result as ArrayBuffer);
         const wb = XLSX.read(data, { type: "array" });
         const ws = wb.Sheets[wb.SheetNames[0]];
@@ -251,8 +253,11 @@ function Page() {
       } catch (err) {
         console.error(err);
         toast.error("Não foi possível ler a planilha.");
+      } finally {
+        setIsExcelBusy(false);
       }
     };
+    reader.onerror = () => { setIsExcelBusy(false); toast.error("Não foi possível ler a planilha."); };
     reader.readAsArrayBuffer(file);
   }
 
