@@ -107,10 +107,19 @@ function load(): DB {
   }
 }
 
-let state: DB = typeof window !== "undefined" ? load() : emptyDB;
+let state: DB = emptyDB;
+let loaded = false;
 const listeners = new Set<() => void>();
 
+function ensureLoaded() {
+  if (loaded || typeof window === "undefined") return false;
+  state = load();
+  loaded = true;
+  return true;
+}
+
 function persist() {
+  loaded = true;
   try {
     if (typeof window !== "undefined") localStorage.setItem(KEY, JSON.stringify(state));
   } catch (error) {
@@ -122,7 +131,11 @@ function persist() {
   listeners.forEach((l) => l());
 }
 
-function subscribe(l: () => void) { listeners.add(l); return () => listeners.delete(l); }
+function subscribe(l: () => void) {
+  listeners.add(l);
+  if (ensureLoaded()) queueMicrotask(() => listeners.forEach((listener) => listener()));
+  return () => listeners.delete(l);
+}
 function getSnapshot() { return state; }
 function getServerSnapshot(): DB { return emptyDB; }
 
@@ -139,21 +152,25 @@ export const db = {
   today,
   // Deliveries
   addDelivery(d: Omit<Delivery, "id" | "attachments"> & { attachments?: Attachment[] }) {
+    ensureLoaded();
     state = { ...state, deliveries: [{ ...d, attachments: d.attachments ?? [], id: id() }, ...state.deliveries] };
     persist();
   },
-  updateDelivery(d: Delivery) { state = { ...state, deliveries: state.deliveries.map(x => x.id === d.id ? d : x) }; persist(); },
-  removeDelivery(id_: string) { state = { ...state, deliveries: state.deliveries.filter(x => x.id !== id_) }; persist(); },
+  updateDelivery(d: Delivery) { ensureLoaded(); state = { ...state, deliveries: state.deliveries.map(x => x.id === d.id ? d : x) }; persist(); },
+  removeDelivery(id_: string) { ensureLoaded(); state = { ...state, deliveries: state.deliveries.filter(x => x.id !== id_) }; persist(); },
   duplicateDelivery(id_: string) {
+    ensureLoaded();
     const d = state.deliveries.find(x => x.id === id_); if (!d) return;
     state = { ...state, deliveries: [{ ...d, id: id(), pedido: d.pedido + "-CÓPIA", status: "Pendente", attachments: [] }, ...state.deliveries] }; persist();
   },
   addDeliveryAttachment(deliveryId: string, a: Omit<Attachment, "id" | "createdAt">) {
+    ensureLoaded();
     const att = makeAttachment(a);
     state = { ...state, deliveries: state.deliveries.map(x => x.id === deliveryId ? { ...x, attachments: [att, ...x.attachments] } : x) };
     persist();
   },
   removeDeliveryAttachment(deliveryId: string, attId: string) {
+    ensureLoaded();
     state = { ...state, deliveries: state.deliveries.map(x => x.id === deliveryId ? { ...x, attachments: x.attachments.filter(a => a.id !== attId) } : x) };
     persist();
   },
