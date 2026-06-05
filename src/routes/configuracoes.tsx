@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { db, useDB, type Delivery, type DeliveryStatus } from "@/lib/store";
+import { db, useDB, type Collect, type Delivery, type DeliveryStatus } from "@/lib/store";
 import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw, FileText, Printer } from "lucide-react";
 import { toast } from "sonner";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 type XlsxModule = typeof import("xlsx");
 
