@@ -48,6 +48,62 @@ function detectField(headerNorm: string): string | null {
   return null;
 }
 
+type ReportTipo = "entregas" | "coletas" | "ambos";
+type ReportPeriod = "hoje" | "semana" | "mes_atual" | "mes" | "intervalo";
+type ReportStatus = "todos" | "pendente" | "em_rota" | "finalizado" | "cancelado";
+
+type ReportRow = {
+  tipo: "Entrega" | "Coleta";
+  data: string;
+  nome: string;
+  pedido: string;
+  cidade: string;
+  veiculo: string;
+  responsavel: string;
+  status: string;
+  observacoes: string;
+  valor: number;
+};
+
+const selectCls = "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring";
+
+function isoLocal(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function monthName(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const date = new Date(y, (m || 1) - 1, 1);
+  return date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+}
+
+function defaultRange(period: ReportPeriod, month: string) {
+  const now = new Date();
+  if (period === "hoje") return { from: isoLocal(now), to: isoLocal(now) };
+  if (period === "semana") {
+    const start = new Date(now);
+    const day = start.getDay() || 7;
+    start.setDate(start.getDate() - day + 1);
+    return { from: isoLocal(start), to: isoLocal(now) };
+  }
+  const sourceMonth = period === "mes" ? month : isoLocal(now).slice(0, 7);
+  const [year, monthNumber] = sourceMonth.split("-").map(Number);
+  const start = new Date(year, monthNumber - 1, 1);
+  const end = new Date(year, monthNumber, 0);
+  return { from: isoLocal(start), to: isoLocal(end) };
+}
+
+function statusMatches(status: string, filter: ReportStatus) {
+  if (filter === "todos") return true;
+  if (filter === "pendente") return status === "Pendente";
+  if (filter === "em_rota") return status === "Em rota";
+  if (filter === "cancelado") return status === "Cancelado";
+  return status === "Entregue" || status === "Coletado";
+}
+
 function parseExcelDate(v: unknown): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "number") {
