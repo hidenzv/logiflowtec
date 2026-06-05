@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { db, useDB, type Delivery, type DeliveryStatus } from "@/lib/store";
+import { db, useDB, type Collect, type Delivery, type DeliveryStatus } from "@/lib/store";
 import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw, FileText, Printer } from "lucide-react";
 import { toast } from "sonner";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 type XlsxModule = typeof import("xlsx");
 
@@ -48,6 +48,75 @@ function detectField(headerNorm: string): string | null {
   return null;
 }
 
+type ReportTipo = "entregas" | "coletas" | "ambos";
+type ReportPeriod = "hoje" | "semana" | "mes_atual" | "mes" | "intervalo";
+type ReportStatus = "todos" | "pendente" | "em_rota" | "finalizado" | "cancelado";
+
+type ReportRow = {
+  tipo: "Entrega" | "Coleta";
+  data: string;
+  nome: string;
+  pedido: string;
+  cidade: string;
+  veiculo: string;
+  responsavel: string;
+  status: string;
+  observacoes: string;
+  valor: number;
+};
+
+const selectCls = "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring";
+
+function isoLocal(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function monthName(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const date = new Date(y, (m || 1) - 1, 1);
+  return date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+}
+
+function defaultRange(period: ReportPeriod, month: string) {
+  const now = new Date();
+  if (period === "hoje") return { from: isoLocal(now), to: isoLocal(now) };
+  if (period === "semana") {
+    const start = new Date(now);
+    const day = start.getDay() || 7;
+    start.setDate(start.getDate() - day + 1);
+    return { from: isoLocal(start), to: isoLocal(now) };
+  }
+  const sourceMonth = period === "mes" ? month : isoLocal(now).slice(0, 7);
+  const [year, monthNumber] = sourceMonth.split("-").map(Number);
+  const start = new Date(year, monthNumber - 1, 1);
+  const end = new Date(year, monthNumber, 0);
+  return { from: isoLocal(start), to: isoLocal(end) };
+}
+
+function statusMatches(status: string, filter: ReportStatus) {
+  if (filter === "todos") return true;
+  if (filter === "pendente") return status === "Pendente";
+  if (filter === "em_rota") return status === "Em rota";
+  if (filter === "cancelado") return status === "Cancelado";
+  return status === "Entregue" || status === "Coletado";
+}
+
+function brl(value: number) {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function escapeHtml(value: string | number) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function parseExcelDate(v: unknown): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "number") {
@@ -69,6 +138,276 @@ function parseExcelDate(v: unknown): string {
     if (!isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
   }
   return db.today();
+}
+
+function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[]; collects: Collect[]; logo: string }) {
+  const currentMonth = isoLocal(new Date()).slice(0, 7);
+  const initial = defaultRange("mes_atual", currentMonth);
+  const [tipo, setTipo] = useState<ReportTipo>("ambos");
+  const [period, setPeriod] = useState<ReportPeriod>("mes_atual");
+  const [month, setMonth] = useState(currentMonth);
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
+  const [status, setStatus] = useState<ReportStatus>("todos");
+
+  const rows = useMemo(() => {
+    const dRows: ReportRow[] = tipo === "coletas" ? [] : deliveries.map((d) => ({
+      tipo: "Entrega",
+      data: d.data,
+      nome: d.cliente,
+      pedido: d.pedido,
+      cidade: d.cidade,
+      veiculo: d.veiculo,
+      responsavel: d.motorista || d.responsavel,
+      status: d.status,
+      observacoes: d.observacoes,
+      valor: Number(d.valorEntrega || 0) + Number(d.valorCidade || 0),
+    }));
+    const cRows: ReportRow[] = tipo === "entregas" ? [] : collects.map((c) => ({
+      tipo: "Coleta",
+      data: c.data,
+      nome: c.fornecedor,
+      pedido: c.pedido,
+      cidade: c.cidade,
+      veiculo: c.veiculo,
+      responsavel: c.responsavel,
+      status: c.status,
+      observacoes: c.observacoes,
+      valor: 0,
+    }));
+    return [...dRows, ...cRows]
+      .filter((row) => (!from || row.data >= from) && (!to || row.data <= to) && statusMatches(row.status, status))
+      .sort((a, b) => a.data.localeCompare(b.data) || a.tipo.localeCompare(b.tipo) || a.nome.localeCompare(b.nome));
+  }, [collects, deliveries, from, status, tipo, to]);
+
+  function updatePeriod(next: ReportPeriod) {
+    setPeriod(next);
+    if (next !== "intervalo") {
+      const range = defaultRange(next, month);
+      setFrom(range.from);
+      setTo(range.to);
+    }
+  }
+
+  function updateMonth(next: string) {
+    setMonth(next);
+    if (period === "mes") {
+      const range = defaultRange("mes", next);
+      setFrom(range.from);
+      setTo(range.to);
+    }
+  }
+
+  function openReport(printNow = false) {
+    if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
+    const html = buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt: new Date() });
+    const reportWindow = window.open("", "_blank", "width=1100,height=800");
+    if (!reportWindow) { toast.error("Não foi possível abrir a visualização do relatório"); return; }
+    reportWindow.document.open();
+    reportWindow.document.write(html);
+    reportWindow.document.close();
+    reportWindow.focus();
+    if (printNow) {
+      reportWindow.addEventListener("load", () => setTimeout(() => reportWindow.print(), 250), { once: true });
+    }
+    toast.success("Relatório aberto. Use Imprimir para salvar em PDF.");
+  }
+
+  const totalEntregas = rows.filter((row) => row.tipo === "Entrega").length;
+  const totalColetas = rows.filter((row) => row.tipo === "Coleta").length;
+  const totalValor = rows.reduce((sum, row) => sum + row.valor, 0);
+  const periodoLabel = period === "mes" ? monthName(month) : `${formatBr(from)} a ${formatBr(to)}`;
+
+  return (
+    <Card className="bg-card border-border lg:col-span-2">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base"><FileText className="h-4 w-4" /> Exportar relatório PDF</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">Gere um relatório profissional de entregas, coletas ou ambos, pronto para imprimir ou salvar como PDF.</p>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Tipo</label>
+            <select className={selectCls} value={tipo} onChange={(e) => setTipo(e.target.value as ReportTipo)}>
+              <option value="entregas">Entregas</option>
+              <option value="coletas">Coletas</option>
+              <option value="ambos">Ambos</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Período</label>
+            <select className={selectCls} value={period} onChange={(e) => updatePeriod(e.target.value as ReportPeriod)}>
+              <option value="hoje">Hoje</option>
+              <option value="semana">Esta semana</option>
+              <option value="mes_atual">Este mês</option>
+              <option value="mes">Mês</option>
+              <option value="intervalo">Intervalo de datas</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Mês</label>
+            <input className={selectCls} type="month" value={month} onChange={(e) => updateMonth(e.target.value)} disabled={period !== "mes"} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">De</label>
+            <input className={selectCls} type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPeriod("intervalo"); }} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Até</label>
+            <input className={selectCls} type="date" value={to} onChange={(e) => { setTo(e.target.value); setPeriod("intervalo"); }} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[240px_1fr] md:items-end">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Status</label>
+            <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as ReportStatus)}>
+              <option value="todos">Todos</option>
+              <option value="pendente">Pendente</option>
+              <option value="em_rota">Em rota</option>
+              <option value="finalizado">Entregue / Coletado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Registros</p><p className="text-lg font-semibold">{rows.length}</p></div>
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Entregas</p><p className="text-lg font-semibold">{totalEntregas}</p></div>
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Coletas</p><p className="text-lg font-semibold">{totalColetas}</p></div>
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Valor</p><p className="text-lg font-semibold">{brl(totalValor)}</p></div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/20 p-3">
+          <p className="text-sm text-muted-foreground">Prévia: <span className="font-medium text-foreground">{rows.length}</span> registro(s) em {periodoLabel}.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => openReport(false)} className="gap-2"><FileText className="h-4 w-4" /> Visualizar relatório</Button>
+            <Button onClick={() => openReport(true)} className="gap-2"><Printer className="h-4 w-4" /> Imprimir / salvar PDF</Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { rows: ReportRow[]; logo: string; tipo: ReportTipo; from: string; to: string; status: ReportStatus; generatedAt: Date }) {
+  const deliveriesCount = rows.filter((row) => row.tipo === "Entrega").length;
+  const collectsCount = rows.filter((row) => row.tipo === "Coleta").length;
+  const valueTotal = rows.reduce((sum, row) => sum + row.valor, 0);
+  const citiesCount = new Set(rows.map((row) => row.cidade).filter(Boolean)).size;
+  const typeLabel: Record<ReportTipo, string> = { entregas: "Entregas", coletas: "Coletas", ambos: "Entregas e Coletas" };
+  const statusLabel: Record<ReportStatus, string> = { todos: "Todos", pendente: "Pendente", em_rota: "Em rota", finalizado: "Entregue / Coletado", cancelado: "Cancelado" };
+  const statusCounts = rows.reduce<Record<string, number>>((acc, row) => {
+    acc[row.status] = (acc[row.status] || 0) + 1;
+    return acc;
+  }, {});
+  const cityCounts = Array.from(rows.reduce<Map<string, number>>((acc, row) => {
+    const city = row.cidade || "—";
+    acc.set(city, (acc.get(city) || 0) + 1);
+    return acc;
+  }, new Map()).entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const rowHtml = rows.map((row, index) => `
+    <tr>
+      <td>${index + 1}</td>
+      <td>${formatBr(row.data)}</td>
+      <td><strong>${escapeHtml(row.tipo)}</strong></td>
+      <td>${escapeHtml(row.nome)}</td>
+      <td>${escapeHtml(row.pedido || "—")}</td>
+      <td>${escapeHtml(row.cidade || "—")}</td>
+      <td>${escapeHtml(row.veiculo || "—")}</td>
+      <td>${escapeHtml(row.responsavel || "—")}</td>
+      <td><span class="badge">${escapeHtml(row.status)}</span></td>
+      <td>${row.valor ? brl(row.valor) : "—"}</td>
+      <td>${escapeHtml(row.observacoes || "")}</td>
+    </tr>
+  `).join("");
+  const statusHtml = Object.entries(statusCounts).map(([name, count]) => `<span>${escapeHtml(name)} <strong>${count}</strong></span>`).join("");
+  const cityHtml = cityCounts.map(([name, count]) => `<span>${escapeHtml(name)} <strong>${count}</strong></span>`).join("");
+
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Relatório PDF — Embala rapido</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f1ea; color: #202124; font-family: Arial, Helvetica, sans-serif; }
+    .sheet { width: 1120px; margin: 0 auto; padding: 24px; }
+    .toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0; background: #f4f1ea; }
+    .toolbar button { border: 0; border-radius: 6px; padding: 10px 14px; background: #ff9900; color: #fff; font-weight: 700; cursor: pointer; }
+    .toolbar button.secondary { background: #343434; }
+    .page { min-height: 780px; background: #fff; border: 1px solid #ded6c8; box-shadow: 0 14px 40px rgba(60, 45, 20, .16); padding: 26px; }
+    header { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; border-bottom: 4px solid #ffb000; padding-bottom: 16px; }
+    .brand { display: flex; gap: 16px; align-items: center; }
+    .brand img { width: 74px; height: 74px; object-fit: contain; border: 1px solid #eee; border-radius: 8px; padding: 6px; }
+    h1 { margin: 0; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; }
+    .sub { margin: 5px 0 0; color: #666; font-size: 13px; }
+    .meta { min-width: 260px; border: 1px solid #ded6c8; border-radius: 8px; overflow: hidden; font-size: 12px; }
+    .meta div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 10px; border-bottom: 1px solid #eee6d8; }
+    .meta div:last-child { border-bottom: 0; }
+    .meta b { color: #111; }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0; }
+    .kpi { border: 1px solid #e7dcc8; border-left: 5px solid #ffb000; border-radius: 8px; padding: 10px; background: #fffaf2; }
+    .kpi p { margin: 0 0 5px; color: #6b6258; font-size: 11px; text-transform: uppercase; }
+    .kpi strong { font-size: 20px; }
+    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+    .summary-box { min-height: 68px; border: 1px solid #e6dfd3; border-radius: 8px; padding: 10px; }
+    .summary-box h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: #5f5548; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chips span { border-radius: 999px; background: #f2eadc; padding: 5px 8px; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.4px; }
+    thead { display: table-header-group; }
+    th { background: #ffb000; color: #161616; border: 1px solid #111; padding: 7px 5px; text-align: left; text-transform: uppercase; }
+    td { border: 1px solid #d7d1c5; padding: 6px 5px; vertical-align: top; word-break: break-word; }
+    tbody tr:nth-child(even) td { background: #fffaf2; }
+    .badge { display: inline-block; min-width: 58px; text-align: center; border-radius: 999px; background: #f1eee8; padding: 3px 7px; font-weight: 700; }
+    footer { margin-top: 14px; display: flex; justify-content: space-between; color: #777; font-size: 10px; }
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      body { background: #fff; }
+      .sheet { width: auto; padding: 0; }
+      .toolbar { display: none; }
+      .page { border: 0; box-shadow: none; padding: 0; min-height: 0; }
+      tr, .kpi, .summary-box { break-inside: avoid; page-break-inside: avoid; }
+      header { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <div class="toolbar"><button class="secondary" onclick="window.close()">Fechar</button><button onclick="window.print()">Imprimir / salvar PDF</button></div>
+    <section class="page">
+      <header>
+        <div class="brand">
+          <img src="${escapeHtml(logo)}" alt="Logo Embala rapido" />
+          <div><h1>Relatório de ${escapeHtml(typeLabel[tipo])}</h1><p class="sub">Embala Rápido Embalagens — controle logístico operacional</p></div>
+        </div>
+        <div class="meta">
+          <div><span>Período</span><b>${formatBr(from)} a ${formatBr(to)}</b></div>
+          <div><span>Filtro</span><b>${escapeHtml(statusLabel[status])}</b></div>
+          <div><span>Gerado em</span><b>${generatedAt.toLocaleString("pt-BR")}</b></div>
+        </div>
+      </header>
+      <div class="kpis">
+        <div class="kpi"><p>Total</p><strong>${rows.length}</strong></div>
+        <div class="kpi"><p>Entregas</p><strong>${deliveriesCount}</strong></div>
+        <div class="kpi"><p>Coletas</p><strong>${collectsCount}</strong></div>
+        <div class="kpi"><p>Cidades</p><strong>${citiesCount}</strong></div>
+        <div class="kpi"><p>Valor</p><strong>${brl(valueTotal)}</strong></div>
+      </div>
+      <div class="summary">
+        <div class="summary-box"><h2>Status</h2><div class="chips">${statusHtml || "<span>Nenhum</span>"}</div></div>
+        <div class="summary-box"><h2>Cidades com maior movimento</h2><div class="chips">${cityHtml || "<span>Nenhuma</span>"}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Data</th><th>Tipo</th><th>Cliente / Fornecedor</th><th>Pedido</th><th>Cidade</th><th>Veículo</th><th>Responsável</th><th>Status</th><th>Valor</th><th>Observações</th></tr></thead>
+        <tbody>${rowHtml}</tbody>
+      </table>
+      <footer><span>Embala rapido — relatório gerado pelo sistema</span><span>${rows.length} registro(s)</span></footer>
+    </section>
+  </main>
+</body>
+</html>`;
 }
 
 function Page() {
@@ -309,6 +648,8 @@ function Page() {
             <p className="text-xs text-muted-foreground">Recomendado: PNG ou JPG quadrado (até 512×512). A imagem é redimensionada automaticamente.</p>
           </CardContent>
         </Card>
+
+        <PdfExportCard deliveries={deliveries} collects={collects} logo={logo} />
 
         <Card className="bg-card border-border lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
