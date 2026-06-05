@@ -127,6 +127,156 @@ function parseExcelDate(v: unknown): string {
   return db.today();
 }
 
+function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[]; collects: Collect[]; logo: string }) {
+  const currentMonth = isoLocal(new Date()).slice(0, 7);
+  const initial = defaultRange("mes_atual", currentMonth);
+  const [tipo, setTipo] = useState<ReportTipo>("ambos");
+  const [period, setPeriod] = useState<ReportPeriod>("mes_atual");
+  const [month, setMonth] = useState(currentMonth);
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
+  const [status, setStatus] = useState<ReportStatus>("todos");
+
+  const rows = useMemo(() => {
+    const dRows: ReportRow[] = tipo === "coletas" ? [] : deliveries.map((d) => ({
+      tipo: "Entrega",
+      data: d.data,
+      nome: d.cliente,
+      pedido: d.pedido,
+      cidade: d.cidade,
+      veiculo: d.veiculo,
+      responsavel: d.motorista || d.responsavel,
+      status: d.status,
+      observacoes: d.observacoes,
+      valor: Number(d.valorEntrega || 0) + Number(d.valorCidade || 0),
+    }));
+    const cRows: ReportRow[] = tipo === "entregas" ? [] : collects.map((c) => ({
+      tipo: "Coleta",
+      data: c.data,
+      nome: c.fornecedor,
+      pedido: c.pedido,
+      cidade: c.cidade,
+      veiculo: c.veiculo,
+      responsavel: c.responsavel,
+      status: c.status,
+      observacoes: c.observacoes,
+      valor: 0,
+    }));
+    return [...dRows, ...cRows]
+      .filter((row) => (!from || row.data >= from) && (!to || row.data <= to) && statusMatches(row.status, status))
+      .sort((a, b) => a.data.localeCompare(b.data) || a.tipo.localeCompare(b.tipo) || a.nome.localeCompare(b.nome));
+  }, [collects, deliveries, from, status, tipo, to]);
+
+  function updatePeriod(next: ReportPeriod) {
+    setPeriod(next);
+    if (next !== "intervalo") {
+      const range = defaultRange(next, month);
+      setFrom(range.from);
+      setTo(range.to);
+    }
+  }
+
+  function updateMonth(next: string) {
+    setMonth(next);
+    if (period === "mes") {
+      const range = defaultRange("mes", next);
+      setFrom(range.from);
+      setTo(range.to);
+    }
+  }
+
+  function openReport(printNow = false) {
+    if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
+    const html = buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt: new Date() });
+    const reportWindow = window.open("", "_blank", "width=1100,height=800");
+    if (!reportWindow) { toast.error("Não foi possível abrir a visualização do relatório"); return; }
+    reportWindow.document.open();
+    reportWindow.document.write(html);
+    reportWindow.document.close();
+    reportWindow.focus();
+    if (printNow) {
+      reportWindow.addEventListener("load", () => setTimeout(() => reportWindow.print(), 250), { once: true });
+    }
+    toast.success("Relatório aberto. Use Imprimir para salvar em PDF.");
+  }
+
+  const totalEntregas = rows.filter((row) => row.tipo === "Entrega").length;
+  const totalColetas = rows.filter((row) => row.tipo === "Coleta").length;
+  const totalValor = rows.reduce((sum, row) => sum + row.valor, 0);
+  const periodoLabel = period === "mes" ? monthName(month) : `${formatBr(from)} a ${formatBr(to)}`;
+
+  return (
+    <Card className="bg-card border-border lg:col-span-2">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base"><FileText className="h-4 w-4" /> Exportar relatório PDF</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">Gere um relatório profissional de entregas, coletas ou ambos, pronto para imprimir ou salvar como PDF.</p>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Tipo</label>
+            <select className={selectCls} value={tipo} onChange={(e) => setTipo(e.target.value as ReportTipo)}>
+              <option value="entregas">Entregas</option>
+              <option value="coletas">Coletas</option>
+              <option value="ambos">Ambos</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Período</label>
+            <select className={selectCls} value={period} onChange={(e) => updatePeriod(e.target.value as ReportPeriod)}>
+              <option value="hoje">Hoje</option>
+              <option value="semana">Esta semana</option>
+              <option value="mes_atual">Este mês</option>
+              <option value="mes">Mês</option>
+              <option value="intervalo">Intervalo de datas</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Mês</label>
+            <input className={selectCls} type="month" value={month} onChange={(e) => updateMonth(e.target.value)} disabled={period !== "mes"} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">De</label>
+            <input className={selectCls} type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPeriod("intervalo"); }} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Até</label>
+            <input className={selectCls} type="date" value={to} onChange={(e) => { setTo(e.target.value); setPeriod("intervalo"); }} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[240px_1fr] md:items-end">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium uppercase text-muted-foreground">Status</label>
+            <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as ReportStatus)}>
+              <option value="todos">Todos</option>
+              <option value="pendente">Pendente</option>
+              <option value="em_rota">Em rota</option>
+              <option value="finalizado">Entregue / Coletado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Registros</p><p className="text-lg font-semibold">{rows.length}</p></div>
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Entregas</p><p className="text-lg font-semibold">{totalEntregas}</p></div>
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Coletas</p><p className="text-lg font-semibold">{totalColetas}</p></div>
+            <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Valor</p><p className="text-lg font-semibold">{brl(totalValor)}</p></div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/20 p-3">
+          <p className="text-sm text-muted-foreground">Prévia: <span className="font-medium text-foreground">{rows.length}</span> registro(s) em {periodoLabel}.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => openReport(false)} className="gap-2"><FileText className="h-4 w-4" /> Visualizar relatório</Button>
+            <Button onClick={() => openReport(true)} className="gap-2"><Printer className="h-4 w-4" /> Imprimir / salvar PDF</Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Page() {
   const fileRef = useRef<HTMLInputElement>(null);
   const xlsxRef = useRef<HTMLInputElement>(null);
