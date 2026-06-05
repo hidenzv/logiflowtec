@@ -290,6 +290,126 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
   );
 }
 
+function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { rows: ReportRow[]; logo: string; tipo: ReportTipo; from: string; to: string; status: ReportStatus; generatedAt: Date }) {
+  const deliveriesCount = rows.filter((row) => row.tipo === "Entrega").length;
+  const collectsCount = rows.filter((row) => row.tipo === "Coleta").length;
+  const valueTotal = rows.reduce((sum, row) => sum + row.valor, 0);
+  const citiesCount = new Set(rows.map((row) => row.cidade).filter(Boolean)).size;
+  const typeLabel: Record<ReportTipo, string> = { entregas: "Entregas", coletas: "Coletas", ambos: "Entregas e Coletas" };
+  const statusLabel: Record<ReportStatus, string> = { todos: "Todos", pendente: "Pendente", em_rota: "Em rota", finalizado: "Entregue / Coletado", cancelado: "Cancelado" };
+  const statusCounts = rows.reduce<Record<string, number>>((acc, row) => {
+    acc[row.status] = (acc[row.status] || 0) + 1;
+    return acc;
+  }, {});
+  const cityCounts = Array.from(rows.reduce<Map<string, number>>((acc, row) => {
+    const city = row.cidade || "—";
+    acc.set(city, (acc.get(city) || 0) + 1);
+    return acc;
+  }, new Map()).entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const rowHtml = rows.map((row, index) => `
+    <tr>
+      <td>${index + 1}</td>
+      <td>${formatBr(row.data)}</td>
+      <td><strong>${escapeHtml(row.tipo)}</strong></td>
+      <td>${escapeHtml(row.nome)}</td>
+      <td>${escapeHtml(row.pedido || "—")}</td>
+      <td>${escapeHtml(row.cidade || "—")}</td>
+      <td>${escapeHtml(row.veiculo || "—")}</td>
+      <td>${escapeHtml(row.responsavel || "—")}</td>
+      <td><span class="badge">${escapeHtml(row.status)}</span></td>
+      <td>${row.valor ? brl(row.valor) : "—"}</td>
+      <td>${escapeHtml(row.observacoes || "")}</td>
+    </tr>
+  `).join("");
+  const statusHtml = Object.entries(statusCounts).map(([name, count]) => `<span>${escapeHtml(name)} <strong>${count}</strong></span>`).join("");
+  const cityHtml = cityCounts.map(([name, count]) => `<span>${escapeHtml(name)} <strong>${count}</strong></span>`).join("");
+
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Relatório PDF — Embala rapido</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f1ea; color: #202124; font-family: Arial, Helvetica, sans-serif; }
+    .sheet { width: 1120px; margin: 0 auto; padding: 24px; }
+    .toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0; background: #f4f1ea; }
+    .toolbar button { border: 0; border-radius: 6px; padding: 10px 14px; background: #ff9900; color: #fff; font-weight: 700; cursor: pointer; }
+    .toolbar button.secondary { background: #343434; }
+    .page { min-height: 780px; background: #fff; border: 1px solid #ded6c8; box-shadow: 0 14px 40px rgba(60, 45, 20, .16); padding: 26px; }
+    header { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; border-bottom: 4px solid #ffb000; padding-bottom: 16px; }
+    .brand { display: flex; gap: 16px; align-items: center; }
+    .brand img { width: 74px; height: 74px; object-fit: contain; border: 1px solid #eee; border-radius: 8px; padding: 6px; }
+    h1 { margin: 0; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; }
+    .sub { margin: 5px 0 0; color: #666; font-size: 13px; }
+    .meta { min-width: 260px; border: 1px solid #ded6c8; border-radius: 8px; overflow: hidden; font-size: 12px; }
+    .meta div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 10px; border-bottom: 1px solid #eee6d8; }
+    .meta div:last-child { border-bottom: 0; }
+    .meta b { color: #111; }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0; }
+    .kpi { border: 1px solid #e7dcc8; border-left: 5px solid #ffb000; border-radius: 8px; padding: 10px; background: #fffaf2; }
+    .kpi p { margin: 0 0 5px; color: #6b6258; font-size: 11px; text-transform: uppercase; }
+    .kpi strong { font-size: 20px; }
+    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+    .summary-box { min-height: 68px; border: 1px solid #e6dfd3; border-radius: 8px; padding: 10px; }
+    .summary-box h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: #5f5548; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chips span { border-radius: 999px; background: #f2eadc; padding: 5px 8px; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.4px; }
+    thead { display: table-header-group; }
+    th { background: #ffb000; color: #161616; border: 1px solid #111; padding: 7px 5px; text-align: left; text-transform: uppercase; }
+    td { border: 1px solid #d7d1c5; padding: 6px 5px; vertical-align: top; word-break: break-word; }
+    tbody tr:nth-child(even) td { background: #fffaf2; }
+    .badge { display: inline-block; min-width: 58px; text-align: center; border-radius: 999px; background: #f1eee8; padding: 3px 7px; font-weight: 700; }
+    footer { margin-top: 14px; display: flex; justify-content: space-between; color: #777; font-size: 10px; }
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      body { background: #fff; }
+      .sheet { width: auto; padding: 0; }
+      .toolbar { display: none; }
+      .page { border: 0; box-shadow: none; padding: 0; min-height: 0; }
+      tr, .kpi, .summary-box { break-inside: avoid; page-break-inside: avoid; }
+      header { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <div class="toolbar"><button class="secondary" onclick="window.close()">Fechar</button><button onclick="window.print()">Imprimir / salvar PDF</button></div>
+    <section class="page">
+      <header>
+        <div class="brand">
+          <img src="${escapeHtml(logo)}" alt="Logo Embala rapido" />
+          <div><h1>Relatório de ${escapeHtml(typeLabel[tipo])}</h1><p class="sub">Embala Rápido Embalagens — controle logístico operacional</p></div>
+        </div>
+        <div class="meta">
+          <div><span>Período</span><b>${formatBr(from)} a ${formatBr(to)}</b></div>
+          <div><span>Filtro</span><b>${escapeHtml(statusLabel[status])}</b></div>
+          <div><span>Gerado em</span><b>${generatedAt.toLocaleString("pt-BR")}</b></div>
+        </div>
+      </header>
+      <div class="kpis">
+        <div class="kpi"><p>Total</p><strong>${rows.length}</strong></div>
+        <div class="kpi"><p>Entregas</p><strong>${deliveriesCount}</strong></div>
+        <div class="kpi"><p>Coletas</p><strong>${collectsCount}</strong></div>
+        <div class="kpi"><p>Cidades</p><strong>${citiesCount}</strong></div>
+        <div class="kpi"><p>Valor</p><strong>${brl(valueTotal)}</strong></div>
+      </div>
+      <div class="summary">
+        <div class="summary-box"><h2>Status</h2><div class="chips">${statusHtml || "<span>Nenhum</span>"}</div></div>
+        <div class="summary-box"><h2>Cidades com maior movimento</h2><div class="chips">${cityHtml || "<span>Nenhuma</span>"}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Data</th><th>Tipo</th><th>Cliente / Fornecedor</th><th>Pedido</th><th>Cidade</th><th>Veículo</th><th>Responsável</th><th>Status</th><th>Valor</th><th>Observações</th></tr></thead>
+        <tbody>${rowHtml}</tbody>
+      </table>
+      <footer><span>Embala rapido — relatório gerado pelo sistema</span><span>${rows.length} registro(s)</span></footer>
+    </section>
+  </main>
+</body>
+</html>`;
+}
+
 function Page() {
   const fileRef = useRef<HTMLInputElement>(null);
   const xlsxRef = useRef<HTMLInputElement>(null);
