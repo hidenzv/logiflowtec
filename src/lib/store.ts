@@ -176,25 +176,28 @@ export const db = {
   },
   // Collects
   addCollect(c: Omit<Collect, "id" | "attachments"> & { attachments?: Attachment[] }) {
+    ensureLoaded();
     state = { ...state, collects: [{ ...c, attachments: c.attachments ?? [], id: id() }, ...state.collects] };
     persist();
   },
-  updateCollect(c: Collect) { state = { ...state, collects: state.collects.map(x => x.id === c.id ? c : x) }; persist(); },
-  removeCollect(id_: string) { state = { ...state, collects: state.collects.filter(x => x.id !== id_) }; persist(); },
+  updateCollect(c: Collect) { ensureLoaded(); state = { ...state, collects: state.collects.map(x => x.id === c.id ? c : x) }; persist(); },
+  removeCollect(id_: string) { ensureLoaded(); state = { ...state, collects: state.collects.filter(x => x.id !== id_) }; persist(); },
   addCollectAttachment(collectId: string, a: Omit<Attachment, "id" | "createdAt">) {
+    ensureLoaded();
     const att = makeAttachment(a);
     state = { ...state, collects: state.collects.map(x => x.id === collectId ? { ...x, attachments: [att, ...x.attachments] } : x) };
     persist();
   },
   removeCollectAttachment(collectId: string, attId: string) {
+    ensureLoaded();
     state = { ...state, collects: state.collects.map(x => x.id === collectId ? { ...x, attachments: x.attachments.filter(a => a.id !== attId) } : x) };
     persist();
   },
   // Vehicles
-  addVehicle(v: Omit<Vehicle, "id">) { state = { ...state, vehicles: [{ ...v, id: id() }, ...state.vehicles] }; persist(); },
-  updateVehicle(v: Vehicle) { state = { ...state, vehicles: state.vehicles.map(x => x.id === v.id ? v : x) }; persist(); },
-  removeVehicle(id_: string) { state = { ...state, vehicles: state.vehicles.filter(x => x.id !== id_) }; persist(); },
-  exportJSON() { return JSON.stringify(state, null, 2); },
+  addVehicle(v: Omit<Vehicle, "id">) { ensureLoaded(); state = { ...state, vehicles: [{ ...v, id: id() }, ...state.vehicles] }; persist(); },
+  updateVehicle(v: Vehicle) { ensureLoaded(); state = { ...state, vehicles: state.vehicles.map(x => x.id === v.id ? v : x) }; persist(); },
+  removeVehicle(id_: string) { ensureLoaded(); state = { ...state, vehicles: state.vehicles.filter(x => x.id !== id_) }; persist(); },
+  exportJSON() { ensureLoaded(); return JSON.stringify(state, null, 2); },
   importJSON(json: string) { state = normalizeDB(JSON.parse(json)); persist(); },
 };
 
