@@ -425,8 +425,9 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/20 p-3">
           <p className="text-sm text-muted-foreground">Prévia: <span className="font-medium text-foreground">{rows.length}</span> registro(s) em {periodoLabel}.</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => openReport(false)} className="gap-2"><FileText className="h-4 w-4" /> Visualizar relatório</Button>
-            <Button onClick={() => openReport(true)} className="gap-2"><Printer className="h-4 w-4" /> Imprimir / salvar PDF</Button>
+            <Button onClick={exportPdf} disabled={busy !== null} className="gap-2">{busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} Exportar PDF</Button>
+            <Button variant="secondary" onClick={exportXlsx} disabled={busy !== null} className="gap-2">{busy === "xlsx" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} Exportar Excel</Button>
+            <Button variant="outline" onClick={printReport} disabled={busy !== null} className="gap-2"><Printer className="h-4 w-4" /> Imprimir</Button>
           </div>
         </div>
       </CardContent>
