@@ -4,9 +4,17 @@ import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw, FileText, Printer } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw, FileText, Printer, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMemo, useRef, useState } from "react";
+
+type JsPdfModule = typeof import("jspdf");
+type AutoTableModule = typeof import("jspdf-autotable");
+let jspdfPromise: Promise<{ jsPDF: JsPdfModule["jsPDF"]; autoTable: AutoTableModule["default"] }> | null = null;
+function loadJsPdf() {
+  jspdfPromise ??= Promise.all([import("jspdf"), import("jspdf-autotable")]).then(([j, a]) => ({ jsPDF: j.jsPDF, autoTable: a.default }));
+  return jspdfPromise;
+}
 
 type XlsxModule = typeof import("xlsx");
 
