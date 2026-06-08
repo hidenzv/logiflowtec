@@ -287,53 +287,251 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
       const XLSX = await loadXlsx();
       const typeLabel: Record<ReportTipo, string> = { entregas: "Entregas", coletas: "Coletas", ambos: "Entregas e Coletas" };
       const statusLabel: Record<ReportStatus, string> = { todos: "Todos", pendente: "Pendente", em_rota: "Em rota", finalizado: "Entregue / Coletado", cancelado: "Cancelado" };
+
       const totalValor = rows.reduce((s, r) => s + r.valor, 0);
+      const entregasCount = rows.filter(r => r.tipo === "Entrega").length;
+      const coletasCount = rows.filter(r => r.tipo === "Coleta").length;
+      const cidadesSet = new Set(rows.map(r => r.cidade).filter(Boolean));
+
+      const statusCounts = rows.reduce<Record<string, number>>((acc, r) => { acc[r.status] = (acc[r.status] || 0) + 1; return acc; }, {});
+      const statusText = Object.entries(statusCounts).map(([k, v]) => `${k}: ${v}`).join("   •   ") || "—";
+
+      const cityCounts = rows.reduce<Record<string, number>>((acc, r) => { if (r.cidade) acc[r.cidade] = (acc[r.cidade] || 0) + 1; return acc; }, {});
+      const topCities = Object.entries(cityCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const citiesText = topCities.map(([c, n]) => `${c}: ${n}`).join("   •   ") || "—";
+
       const headers = ["#", "Data", "Tipo", "Cliente / Fornecedor", "Pedido", "Cidade", "Veículo", "Responsável", "Status", "Valor", "Observações"];
-      const aoa: any[][] = [
-        [`EMBALA RÁPIDO — RELATÓRIO DE ${typeLabel[tipo].toUpperCase()}`],
-        [`Período: ${formatBr(from)} a ${formatBr(to)}`, "", "", "", `Filtro: ${statusLabel[status]}`, "", "", "", `Gerado: ${new Date().toLocaleString("pt-BR")}`],
-        [`Total: ${rows.length}`, `Entregas: ${rows.filter(r => r.tipo === "Entrega").length}`, `Coletas: ${rows.filter(r => r.tipo === "Coleta").length}`, `Cidades: ${new Set(rows.map(r => r.cidade).filter(Boolean)).size}`, `Valor: ${brl(totalValor)}`],
-        [],
-        headers,
-        ...rows.map((r, i) => [i + 1, formatBr(r.data), r.tipo, r.nome, r.pedido || "", r.cidade || "", r.veiculo || "", r.responsavel || "", r.status, r.valor || 0, r.observacoes || ""]),
-        [],
-        ["", "", "", "", "", "", "", "", "TOTAL", totalValor, ""],
-      ];
+      const COLS = 11;
+      const blank = (n: number) => Array.from({ length: n }, () => "");
+
+      // Build rows
+      const aoa: any[][] = [];
+      // 0: Title
+      aoa.push([`RELATÓRIO DE ${typeLabel[tipo].toUpperCase()}`, ...blank(COLS - 1)]);
+      // 1: Subtitle + info Período
+      aoa.push(["Embala Rápido Embalagens — controle logístico operacional", ...blank(6), `Período`, `${formatBr(from)} a ${formatBr(to)}`, "", ""]);
+      // 2: info Filtro
+      aoa.push([...blank(7), `Filtro`, `${statusLabel[status]}`, "", ""]);
+      // 3: info Gerado em
+      aoa.push([...blank(7), `Gerado em`, `${new Date().toLocaleString("pt-BR")}`, "", ""]);
+      // 4: orange divider
+      aoa.push(blank(COLS));
+      // 5: KPI labels
+      aoa.push(["TOTAL", "", "ENTREGAS", "", "COLETAS", "", "CIDADES", "", "VALOR", "", ""]);
+      // 6: KPI values
+      aoa.push([rows.length, "", entregasCount, "", coletasCount, "", cidadesSet.size, "", totalValor, "", ""]);
+      // 7: spacer
+      aoa.push(blank(COLS));
+      // 8: section headers
+      aoa.push(["STATUS", "", "", "", "", "CIDADES COM MAIOR MOVIMENTO", "", "", "", "", ""]);
+      // 9: section content
+      aoa.push([statusText, "", "", "", "", citiesText, "", "", "", "", ""]);
+      // 10: spacer
+      aoa.push(blank(COLS));
+      // 11: table headers
+      aoa.push(headers);
+      // 12..: data
+      rows.forEach((r, i) => aoa.push([i + 1, formatBr(r.data), r.tipo, r.nome, r.pedido || "", r.cidade || "", r.veiculo || "", r.responsavel || "", r.status, r.valor || 0, r.observacoes || ""]));
+      const dataStart = 12;
+      const dataEnd = dataStart + rows.length - 1;
+      // total row
+      aoa.push(blank(COLS));
+      aoa.push(["", "", "", "", "", "", "", "", "TOTAL", totalValor, ""]);
+      const totalRowIdx = aoa.length - 1;
+
       const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws["!cols"] = [{ wch: 4 }, { wch: 11 }, { wch: 9 }, { wch: 26 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 12 }, { wch: 32 }];
+
+      ws["!cols"] = [{ wch: 5 }, { wch: 11 }, { wch: 9 }, { wch: 28 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 34 }];
+      ws["!rows"] = [];
+      ws["!rows"]![0] = { hpx: 34 };
+      ws["!rows"]![1] = { hpx: 20 };
+      ws["!rows"]![4] = { hpx: 6 };
+      ws["!rows"]![5] = { hpx: 18 };
+      ws["!rows"]![6] = { hpx: 30 };
+      ws["!rows"]![7] = { hpx: 8 };
+      ws["!rows"]![8] = { hpx: 20 };
+      ws["!rows"]![9] = { hpx: 22 };
+      ws["!rows"]![10] = { hpx: 8 };
+      ws["!rows"]![11] = { hpx: 22 };
+
       ws["!merges"] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
-        { s: { r: 1, c: 4 }, e: { r: 1, c: 7 } },
-        { s: { r: 1, c: 8 }, e: { r: 1, c: 10 } },
+        { s: { r: 0, c: 0 }, e: { r: 0, c: COLS - 1 } },          // title
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },                  // subtitle
+        { s: { r: 1, c: 8 }, e: { r: 1, c: 10 } },                 // periodo value
+        { s: { r: 2, c: 8 }, e: { r: 2, c: 10 } },                 // filtro value
+        { s: { r: 3, c: 8 }, e: { r: 3, c: 10 } },                 // gerado value
+        { s: { r: 4, c: 0 }, e: { r: 4, c: COLS - 1 } },           // orange bar
+        // KPI label cells (each across 2 cols, last across 3)
+        { s: { r: 5, c: 0 }, e: { r: 5, c: 1 } },
+        { s: { r: 5, c: 2 }, e: { r: 5, c: 3 } },
+        { s: { r: 5, c: 4 }, e: { r: 5, c: 5 } },
+        { s: { r: 5, c: 6 }, e: { r: 5, c: 7 } },
+        { s: { r: 5, c: 8 }, e: { r: 5, c: 10 } },
+        { s: { r: 6, c: 0 }, e: { r: 6, c: 1 } },
+        { s: { r: 6, c: 2 }, e: { r: 6, c: 3 } },
+        { s: { r: 6, c: 4 }, e: { r: 6, c: 5 } },
+        { s: { r: 6, c: 6 }, e: { r: 6, c: 7 } },
+        { s: { r: 6, c: 8 }, e: { r: 6, c: 10 } },
+        // status / cities sections
+        { s: { r: 8, c: 0 }, e: { r: 8, c: 4 } },
+        { s: { r: 8, c: 5 }, e: { r: 8, c: 10 } },
+        { s: { r: 9, c: 0 }, e: { r: 9, c: 4 } },
+        { s: { r: 9, c: 5 }, e: { r: 9, c: 10 } },
       ];
-      // Auto filter on header row (row index 4 = excel row 5)
-      ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 4, c: 0 }, e: { r: 4 + rows.length, c: headers.length - 1 } }) };
-      // Style header
-      const title = ws[XLSX.utils.encode_cell({ r: 0, c: 0 })];
-      if (title) title.s = { font: { bold: true, sz: 16, color: { rgb: "FF1A1A1A" } }, fill: { fgColor: { rgb: "FFFFB000" } }, alignment: { horizontal: "center", vertical: "center" } };
-      for (let c = 0; c < headers.length; c++) {
-        const ref = XLSX.utils.encode_cell({ r: 4, c });
-        const cell = ws[ref];
-        if (cell) cell.s = { fill: { fgColor: { rgb: "FFFFB000" } }, font: { bold: true, color: { rgb: "FF161616" } }, alignment: { horizontal: "left", vertical: "center" }, border: { top: { style: "thin", color: { rgb: "FF000000" } }, bottom: { style: "thin", color: { rgb: "FF000000" } }, left: { style: "thin", color: { rgb: "FF000000" } }, right: { style: "thin", color: { rgb: "FF000000" } } } };
+
+      const ORANGE = "FFFFB000";
+      const ORANGE_SOFT = "FFFFF1D6";
+      const CREAM = "FFFFFAF2";
+      const DARK = "FF1A1A1A";
+      const MUTED = "FF6B6B6B";
+      const BORDER = "FFE6DFD2";
+      const BORDER_DARK = "FFD7B36B";
+
+      const setStyle = (r: number, c: number, s: any) => {
+        const ref = XLSX.utils.encode_cell({ r, c });
+        if (!ws[ref]) ws[ref] = { t: "s", v: "" } as any;
+        ws[ref].s = s;
+      };
+      const thinBorder = (color = BORDER) => ({
+        top: { style: "thin", color: { rgb: color } },
+        bottom: { style: "thin", color: { rgb: color } },
+        left: { style: "thin", color: { rgb: color } },
+        right: { style: "thin", color: { rgb: color } },
+      });
+
+      // Title (row 0)
+      for (let c = 0; c < COLS; c++) {
+        setStyle(0, c, {
+          fill: { fgColor: { rgb: ORANGE } },
+          font: { bold: true, sz: 18, color: { rgb: DARK } },
+          alignment: { horizontal: "center", vertical: "center" },
+        });
       }
-      // Body borders + zebra
-      for (let r = 5; r < 5 + rows.length; r++) {
-        const isEven = (r - 5) % 2 === 1;
-        for (let c = 0; c < headers.length; c++) {
-          const cell = ws[XLSX.utils.encode_cell({ r, c })];
-          if (!cell) continue;
-          cell.s = { font: { sz: 10 }, alignment: { vertical: "top", wrapText: true }, fill: isEven ? { fgColor: { rgb: "FFFFFAF2" } } : { fgColor: { rgb: "FFFFFFFF" } }, border: { top: { style: "thin", color: { rgb: "FFD7D1C5" } }, bottom: { style: "thin", color: { rgb: "FFD7D1C5" } }, left: { style: "thin", color: { rgb: "FFD7D1C5" } }, right: { style: "thin", color: { rgb: "FFD7D1C5" } } } };
+      // Subtitle (row 1)
+      setStyle(1, 0, { font: { italic: true, sz: 11, color: { rgb: MUTED } }, alignment: { vertical: "center" } });
+
+      // Info box (rows 1-3, cols 7..10): label col 7, value cols 8-10
+      const infoLabels: [number, string][] = [[1, "Período"], [2, "Filtro"], [3, "Gerado em"]];
+      for (const [r] of infoLabels) {
+        setStyle(r, 7, {
+          fill: { fgColor: { rgb: CREAM } },
+          font: { bold: true, sz: 10, color: { rgb: DARK } },
+          alignment: { horizontal: "left", vertical: "center", indent: 1 },
+          border: thinBorder(BORDER_DARK),
+        });
+        for (let c = 8; c <= 10; c++) {
+          setStyle(r, c, {
+            fill: { fgColor: { rgb: "FFFFFFFF" } },
+            font: { sz: 10, color: { rgb: DARK } },
+            alignment: { horizontal: "right", vertical: "center", indent: 1 },
+            border: thinBorder(BORDER_DARK),
+          });
+        }
+      }
+
+      // Orange divider (row 4)
+      for (let c = 0; c < COLS; c++) {
+        setStyle(4, c, { fill: { fgColor: { rgb: ORANGE } } });
+      }
+
+      // KPI cards (rows 5-6) — col groups: 0-1, 2-3, 4-5, 6-7, 8-10
+      const kpiGroups: [number, number][] = [[0, 1], [2, 3], [4, 5], [6, 7], [8, 10]];
+      for (const [start, end] of kpiGroups) {
+        for (let c = start; c <= end; c++) {
+          setStyle(5, c, {
+            fill: { fgColor: { rgb: CREAM } },
+            font: { bold: true, sz: 9, color: { rgb: MUTED } },
+            alignment: { horizontal: "left", vertical: "center", indent: 1 },
+            border: { top: thinBorder(BORDER_DARK).top, left: thinBorder(BORDER_DARK).left, right: thinBorder(BORDER_DARK).right, bottom: { style: "none" } },
+          });
+          setStyle(6, c, {
+            fill: { fgColor: { rgb: CREAM } },
+            font: { bold: true, sz: 18, color: { rgb: DARK } },
+            alignment: { horizontal: "left", vertical: "center", indent: 1 },
+            border: { bottom: thinBorder(BORDER_DARK).bottom, left: thinBorder(BORDER_DARK).left, right: thinBorder(BORDER_DARK).right, top: { style: "none" } },
+          });
+        }
+      }
+      // Format VALOR KPI as currency
+      const valorKpi = ws[XLSX.utils.encode_cell({ r: 6, c: 8 })];
+      if (valorKpi) valorKpi.z = 'R$ #,##0.00';
+
+      // Section headers (row 8) and content (row 9)
+      for (const [hr, contentR] of [[8, 9]] as [number, number][]) {
+        for (let c = 0; c <= 4; c++) {
+          setStyle(hr, c, {
+            fill: { fgColor: { rgb: ORANGE_SOFT } },
+            font: { bold: true, sz: 10, color: { rgb: DARK } },
+            alignment: { horizontal: "left", vertical: "center", indent: 1 },
+            border: { top: thinBorder(BORDER_DARK).top, left: thinBorder(BORDER_DARK).left, right: thinBorder(BORDER_DARK).right, bottom: { style: "none" } },
+          });
+          setStyle(contentR, c, {
+            fill: { fgColor: { rgb: "FFFFFFFF" } },
+            font: { sz: 10, color: { rgb: DARK } },
+            alignment: { horizontal: "left", vertical: "center", indent: 1, wrapText: true },
+            border: { bottom: thinBorder(BORDER_DARK).bottom, left: thinBorder(BORDER_DARK).left, right: thinBorder(BORDER_DARK).right, top: { style: "none" } },
+          });
+        }
+        for (let c = 5; c <= 10; c++) {
+          setStyle(hr, c, {
+            fill: { fgColor: { rgb: ORANGE_SOFT } },
+            font: { bold: true, sz: 10, color: { rgb: DARK } },
+            alignment: { horizontal: "left", vertical: "center", indent: 1 },
+            border: { top: thinBorder(BORDER_DARK).top, left: thinBorder(BORDER_DARK).left, right: thinBorder(BORDER_DARK).right, bottom: { style: "none" } },
+          });
+          setStyle(contentR, c, {
+            fill: { fgColor: { rgb: "FFFFFFFF" } },
+            font: { sz: 10, color: { rgb: DARK } },
+            alignment: { horizontal: "left", vertical: "center", indent: 1, wrapText: true },
+            border: { bottom: thinBorder(BORDER_DARK).bottom, left: thinBorder(BORDER_DARK).left, right: thinBorder(BORDER_DARK).right, top: { style: "none" } },
+          });
+        }
+      }
+
+      // Table header (row 11)
+      for (let c = 0; c < COLS; c++) {
+        setStyle(11, c, {
+          fill: { fgColor: { rgb: ORANGE } },
+          font: { bold: true, sz: 10, color: { rgb: DARK } },
+          alignment: { horizontal: "left", vertical: "center", indent: 1, wrapText: true },
+          border: thinBorder("FFB5841F"),
+        });
+      }
+
+      // Body
+      for (let r = dataStart; r <= dataEnd; r++) {
+        const isAlt = (r - dataStart) % 2 === 1;
+        for (let c = 0; c < COLS; c++) {
+          const align: any = { vertical: "top", wrapText: true, indent: 1 };
+          if (c === 0) align.horizontal = "center";
+          else if (c === 9) align.horizontal = "right";
+          else align.horizontal = "left";
+          setStyle(r, c, {
+            fill: { fgColor: { rgb: isAlt ? CREAM : "FFFFFFFF" } },
+            font: { sz: 10, color: { rgb: DARK } },
+            alignment: align,
+            border: thinBorder(BORDER),
+          });
         }
         const valCell = ws[XLSX.utils.encode_cell({ r, c: 9 })];
         if (valCell && typeof valCell.v === "number") valCell.z = 'R$ #,##0.00;[Red](R$ #,##0.00);"-"';
       }
-      const totalRow = 5 + rows.length + 1;
-      const lblCell = ws[XLSX.utils.encode_cell({ r: totalRow, c: 8 })];
-      const valTotalCell = ws[XLSX.utils.encode_cell({ r: totalRow, c: 9 })];
-      if (lblCell) lblCell.s = { font: { bold: true }, alignment: { horizontal: "right" } };
-      if (valTotalCell) { valTotalCell.s = { font: { bold: true } }; valTotalCell.z = 'R$ #,##0.00'; }
-      ws["!freeze"] = { xSplit: 0, ySplit: 5 } as any;
+
+      // Total row
+      for (let c = 0; c < COLS; c++) {
+        setStyle(totalRowIdx, c, {
+          fill: { fgColor: { rgb: ORANGE_SOFT } },
+          font: { bold: true, sz: 11, color: { rgb: DARK } },
+          alignment: { horizontal: c === 9 ? "right" : (c === 8 ? "right" : "left"), vertical: "center", indent: 1 },
+          border: thinBorder(BORDER_DARK),
+        });
+      }
+      const valTotalCell = ws[XLSX.utils.encode_cell({ r: totalRowIdx, c: 9 })];
+      if (valTotalCell) valTotalCell.z = 'R$ #,##0.00';
+
+      ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 11, c: 0 }, e: { r: dataEnd, c: COLS - 1 } }) };
+      ws["!freeze"] = { xSplit: 0, ySplit: 12 } as any;
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Relatório");
       XLSX.writeFile(wb, `relatorio_embalarapido_${fileStamp()}.xlsx`);
@@ -342,6 +540,7 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
       console.error(err); toast.error("Falha ao gerar o Excel");
     } finally { setBusy(null); }
   }
+
 
   function printReport() {
     if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
