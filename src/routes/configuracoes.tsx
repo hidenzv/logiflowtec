@@ -206,19 +206,155 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
     }
   }
 
-  function openReport(printNow = false) {
+  const [busy, setBusy] = useState<null | "pdf" | "xlsx" | "print">(null);
+
+  function fileStamp() { return new Date().toISOString().slice(0, 10); }
+
+  async function exportPdf() {
     if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
-    const html = buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt: new Date() });
-    const reportWindow = window.open("", "_blank", "width=1100,height=800");
-    if (!reportWindow) { toast.error("Não foi possível abrir a visualização do relatório"); return; }
-    reportWindow.document.open();
-    reportWindow.document.write(html);
-    reportWindow.document.close();
-    reportWindow.focus();
-    if (printNow) {
+    setBusy("pdf");
+    try {
+      const { jsPDF, autoTable } = await loadJsPdf();
+      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const typeLabel: Record<ReportTipo, string> = { entregas: "Entregas", coletas: "Coletas", ambos: "Entregas e Coletas" };
+      const statusLabel: Record<ReportStatus, string> = { todos: "Todos", pendente: "Pendente", em_rota: "Em rota", finalizado: "Entregue / Coletado", cancelado: "Cancelado" };
+
+      // Header band
+      doc.setFillColor(255, 176, 0);
+      doc.rect(0, 0, pageW, 22, "F");
+      try { doc.addImage(logo, "PNG", 8, 4, 14, 14); } catch { /* ignore */ }
+      doc.setTextColor(20, 20, 20);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(15);
+      doc.text(`Relatório de ${typeLabel[tipo]}`, 26, 11);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+      doc.text("Embala Rápido Embalagens — controle logístico operacional", 26, 17);
+      doc.setFontSize(9);
+      doc.text(`Período: ${formatBr(from)} a ${formatBr(to)}`, pageW - 8, 9, { align: "right" });
+      doc.text(`Filtro: ${statusLabel[status]}`, pageW - 8, 14, { align: "right" });
+      doc.text(`Gerado em: ${new Date().toLocaleString("pt-BR")}`, pageW - 8, 19, { align: "right" });
+
+      // KPIs
+      const totalValor = rows.reduce((s, r) => s + r.valor, 0);
+      const kpis = [
+        ["Total", String(rows.length)],
+        ["Entregas", String(rows.filter(r => r.tipo === "Entrega").length)],
+        ["Coletas", String(rows.filter(r => r.tipo === "Coleta").length)],
+        ["Cidades", String(new Set(rows.map(r => r.cidade).filter(Boolean)).size)],
+        ["Valor", brl(totalValor)],
+      ];
+      const kpiW = (pageW - 16) / kpis.length;
+      let kx = 8; const ky = 26;
+      doc.setDrawColor(231, 220, 200);
+      kpis.forEach(([label, val]) => {
+        doc.setFillColor(255, 250, 242); doc.rect(kx, ky, kpiW - 2, 14, "FD");
+        doc.setFillColor(255, 176, 0); doc.rect(kx, ky, 2, 14, "F");
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(110, 100, 85);
+        doc.text(label.toUpperCase(), kx + 4, ky + 5);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(20, 20, 20);
+        doc.text(val, kx + 4, ky + 11);
+        kx += kpiW;
+      });
+
+      autoTable(doc, {
+        startY: 44,
+        head: [["#", "Data", "Tipo", "Cliente / Fornecedor", "Pedido", "Cidade", "Veículo", "Responsável", "Status", "Valor", "Observações"]],
+        body: rows.map((r, i) => [String(i + 1), formatBr(r.data), r.tipo, r.nome, r.pedido || "—", r.cidade || "—", r.veiculo || "—", r.responsavel || "—", r.status, r.valor ? brl(r.valor) : "—", r.observacoes || ""]),
+        styles: { font: "helvetica", fontSize: 8, cellPadding: 1.8, lineColor: [215, 209, 197], lineWidth: 0.1, textColor: [32, 32, 32] },
+        headStyles: { fillColor: [255, 176, 0], textColor: [22, 22, 22], fontStyle: "bold", halign: "left" },
+        alternateRowStyles: { fillColor: [255, 250, 242] },
+        margin: { left: 8, right: 8 },
+        didDrawPage: () => {
+          const page = doc.getCurrentPageInfo().pageNumber;
+          doc.setFontSize(8); doc.setTextColor(120, 120, 120);
+          doc.text(`Embala rapido — ${rows.length} registro(s)`, 8, pageH - 4);
+          doc.text(`Página ${page}`, pageW - 8, pageH - 4, { align: "right" });
+        },
+      });
+      doc.save(`relatorio_embalarapido_${fileStamp()}.pdf`);
+      toast.success("PDF baixado");
+    } catch (err) {
+      console.error(err); toast.error("Falha ao gerar o PDF");
+    } finally { setBusy(null); }
+  }
+
+  async function exportXlsx() {
+    if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
+    setBusy("xlsx");
+    try {
+      const XLSX = await loadXlsx();
+      const typeLabel: Record<ReportTipo, string> = { entregas: "Entregas", coletas: "Coletas", ambos: "Entregas e Coletas" };
+      const statusLabel: Record<ReportStatus, string> = { todos: "Todos", pendente: "Pendente", em_rota: "Em rota", finalizado: "Entregue / Coletado", cancelado: "Cancelado" };
+      const totalValor = rows.reduce((s, r) => s + r.valor, 0);
+      const headers = ["#", "Data", "Tipo", "Cliente / Fornecedor", "Pedido", "Cidade", "Veículo", "Responsável", "Status", "Valor", "Observações"];
+      const aoa: any[][] = [
+        [`EMBALA RÁPIDO — RELATÓRIO DE ${typeLabel[tipo].toUpperCase()}`],
+        [`Período: ${formatBr(from)} a ${formatBr(to)}`, "", "", "", `Filtro: ${statusLabel[status]}`, "", "", "", `Gerado: ${new Date().toLocaleString("pt-BR")}`],
+        [`Total: ${rows.length}`, `Entregas: ${rows.filter(r => r.tipo === "Entrega").length}`, `Coletas: ${rows.filter(r => r.tipo === "Coleta").length}`, `Cidades: ${new Set(rows.map(r => r.cidade).filter(Boolean)).size}`, `Valor: ${brl(totalValor)}`],
+        [],
+        headers,
+        ...rows.map((r, i) => [i + 1, formatBr(r.data), r.tipo, r.nome, r.pedido || "", r.cidade || "", r.veiculo || "", r.responsavel || "", r.status, r.valor || 0, r.observacoes || ""]),
+        [],
+        ["", "", "", "", "", "", "", "", "TOTAL", totalValor, ""],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws["!cols"] = [{ wch: 4 }, { wch: 11 }, { wch: 9 }, { wch: 26 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 12 }, { wch: 32 }];
+      ws["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
+        { s: { r: 1, c: 4 }, e: { r: 1, c: 7 } },
+        { s: { r: 1, c: 8 }, e: { r: 1, c: 10 } },
+      ];
+      // Auto filter on header row (row index 4 = excel row 5)
+      ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 4, c: 0 }, e: { r: 4 + rows.length, c: headers.length - 1 } }) };
+      // Style header
+      const title = ws[XLSX.utils.encode_cell({ r: 0, c: 0 })];
+      if (title) title.s = { font: { bold: true, sz: 16, color: { rgb: "FF1A1A1A" } }, fill: { fgColor: { rgb: "FFFFB000" } }, alignment: { horizontal: "center", vertical: "center" } };
+      for (let c = 0; c < headers.length; c++) {
+        const ref = XLSX.utils.encode_cell({ r: 4, c });
+        const cell = ws[ref];
+        if (cell) cell.s = { fill: { fgColor: { rgb: "FFFFB000" } }, font: { bold: true, color: { rgb: "FF161616" } }, alignment: { horizontal: "left", vertical: "center" }, border: { top: { style: "thin", color: { rgb: "FF000000" } }, bottom: { style: "thin", color: { rgb: "FF000000" } }, left: { style: "thin", color: { rgb: "FF000000" } }, right: { style: "thin", color: { rgb: "FF000000" } } } };
+      }
+      // Body borders + zebra
+      for (let r = 5; r < 5 + rows.length; r++) {
+        const isEven = (r - 5) % 2 === 1;
+        for (let c = 0; c < headers.length; c++) {
+          const cell = ws[XLSX.utils.encode_cell({ r, c })];
+          if (!cell) continue;
+          cell.s = { font: { sz: 10 }, alignment: { vertical: "top", wrapText: true }, fill: isEven ? { fgColor: { rgb: "FFFFFAF2" } } : { fgColor: { rgb: "FFFFFFFF" } }, border: { top: { style: "thin", color: { rgb: "FFD7D1C5" } }, bottom: { style: "thin", color: { rgb: "FFD7D1C5" } }, left: { style: "thin", color: { rgb: "FFD7D1C5" } }, right: { style: "thin", color: { rgb: "FFD7D1C5" } } } };
+        }
+        const valCell = ws[XLSX.utils.encode_cell({ r, c: 9 })];
+        if (valCell && typeof valCell.v === "number") valCell.z = 'R$ #,##0.00;[Red](R$ #,##0.00);"-"';
+      }
+      const totalRow = 5 + rows.length + 1;
+      const lblCell = ws[XLSX.utils.encode_cell({ r: totalRow, c: 8 })];
+      const valTotalCell = ws[XLSX.utils.encode_cell({ r: totalRow, c: 9 })];
+      if (lblCell) lblCell.s = { font: { bold: true }, alignment: { horizontal: "right" } };
+      if (valTotalCell) { valTotalCell.s = { font: { bold: true } }; valTotalCell.z = 'R$ #,##0.00'; }
+      ws["!freeze"] = { xSplit: 0, ySplit: 5 } as any;
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Relatório");
+      XLSX.writeFile(wb, `relatorio_embalarapido_${fileStamp()}.xlsx`);
+      toast.success("Excel baixado");
+    } catch (err) {
+      console.error(err); toast.error("Falha ao gerar o Excel");
+    } finally { setBusy(null); }
+  }
+
+  function printReport() {
+    if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
+    setBusy("print");
+    try {
+      const html = buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt: new Date() });
+      const reportWindow = window.open("", "_blank", "width=1100,height=800");
+      if (!reportWindow) { toast.error("Não foi possível abrir a visualização do relatório"); return; }
+      reportWindow.document.open();
+      reportWindow.document.write(html);
+      reportWindow.document.close();
+      reportWindow.focus();
       reportWindow.addEventListener("load", () => setTimeout(() => reportWindow.print(), 250), { once: true });
-    }
-    toast.success("Relatório aberto. Use Imprimir para salvar em PDF.");
+    } finally { setBusy(null); }
   }
 
   const totalEntregas = rows.filter((row) => row.tipo === "Entrega").length;
