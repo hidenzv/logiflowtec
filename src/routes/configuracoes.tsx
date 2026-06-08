@@ -16,14 +16,15 @@ function loadJsPdf() {
   return jspdfPromise;
 }
 
-type XlsxModule = typeof import("xlsx");
+type XlsxModule = typeof import("xlsx-js-style");
 
 let xlsxModulePromise: Promise<XlsxModule> | null = null;
 
 function loadXlsx() {
-  xlsxModulePromise ??= import("xlsx");
+  xlsxModulePromise ??= import("xlsx-js-style") as unknown as Promise<XlsxModule>;
   return xlsxModulePromise;
 }
+
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({ meta: [{ title: "Configurações — Embala rapido" }] }),
