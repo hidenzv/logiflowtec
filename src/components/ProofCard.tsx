@@ -27,16 +27,20 @@ function loadJsPdf() {
 }
 
 export function ProofCard({ open, item, onClose }: Props) {
+  if (!item) return null;
+  return <ProofCardInner open={open} item={item} onClose={onClose} />;
+}
+
+function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; onClose: () => void }) {
   const logo = useLogo();
   const [lightbox, setLightbox] = useState<Attachment | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  if (!item) return null;
 
   const info = buildInfo(item);
-  const attachments = item.kind === "Entrega" ? item.data.attachments : item.data.attachments;
+  const attachments = item.data.attachments;
   const photos = attachments.filter((a) => a.mime.startsWith("image/"));
   const files = attachments.filter((a) => !a.mime.startsWith("image/"));
-
+  const nameLabel = item.kind === "Entrega" ? item.data.cliente : item.data.fornecedor;
   const title = item.kind === "Entrega" ? "Comprovante de Entrega" : "Comprovante de Coleta";
 
   async function exportPdf() {
