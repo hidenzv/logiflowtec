@@ -144,7 +144,7 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
         files.forEach((f) => { doc.text(`• ${f.name}`, M + 10, y); y += 14; });
       }
 
-      doc.save(`Comprovante-${(item.kind === "Entrega" ? item.data.cliente : item.data.fornecedor) || "registro"}-${item.data.pedido || item.data.id.slice(0, 6)}.pdf`);
+      doc.save(`Comprovante-${nameLabel || "registro"}-${item.data.pedido || item.data.id.slice(0, 6)}.pdf`);
       toast.success("PDF gerado");
     } catch (e: any) {
       toast.error("Falha ao gerar PDF: " + (e?.message || e));
@@ -183,7 +183,7 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
   }
 
   async function copyLink() {
-    const text = `${title} — Pedido ${item.data.pedido || item.data.id} — ${item.kind === "Entrega" ? item.data.cliente : item.data.fornecedor}`;
+    const text = `${title} — Pedido ${item.data.pedido || item.data.id} — ${nameLabel}`;
     try { await navigator.clipboard.writeText(text); toast.success("Referência copiada"); } catch { toast.error("Falha ao copiar"); }
   }
 
