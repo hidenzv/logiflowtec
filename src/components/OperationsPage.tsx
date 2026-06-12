@@ -9,7 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, Copy, PackagePlus, Paperclip, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { CheckCircle2, Copy, FileText, PackagePlus, Paperclip, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ProofCard } from "@/components/ProofCard";
 import { toast } from "sonner";
 
 const selectCls = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
@@ -37,6 +38,7 @@ export function OperationsPage() {
   const [deliveryModal, setDeliveryModal] = useState<{ open: boolean; editing?: Delivery }>({ open: false });
   const [collectModal, setCollectModal] = useState<{ open: boolean; editing?: Collect }>({ open: false });
   const [confirm, setConfirm] = useState<{ kind: "Entrega" | "Coleta"; id: string } | null>(null);
+  const [proof, setProof] = useState<{ kind: "Entrega"; data: Delivery } | { kind: "Coleta"; data: Collect } | null>(null);
 
   const operations = useMemo<Operation[]>(() => {
     const ds: Operation[] = deliveries.map((d) => ({ kind: "Entrega", id: d.id, data: d.data, nome: d.cliente || "Entrega sem cliente", pedido: d.pedido, cidade: d.cidade, veiculo: d.veiculo, responsavel: d.motorista || d.responsavel, status: d.status, attachments: d.attachments.length, raw: d }));
@@ -107,6 +109,7 @@ export function OperationsPage() {
                     <td className="px-3 py-3"><StatusBadge status={op.status} /></td>
                     <td className="px-3 py-3"><button onClick={() => op.kind === "Entrega" ? setDeliveryModal({ open: true, editing: op.raw }) : setCollectModal({ open: true, editing: op.raw })} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Paperclip className="h-3.5 w-3.5" />{op.attachments}</button></td>
                     <td className="px-3 py-3"><div className="flex justify-end gap-1">
+                      <Button size="icon" variant="ghost" title="Visualizar comprovante" onClick={() => setProof(op.kind === "Entrega" ? { kind: "Entrega", data: op.raw } : { kind: "Coleta", data: op.raw })}><FileText className="h-4 w-4 text-primary" /></Button>
                       {op.status !== "Entregue" && op.status !== "Coletado" && <Button size="icon" variant="ghost" title="Finalizar" onClick={() => finish(op)}><CheckCircle2 className="h-4 w-4 text-success" /></Button>}
                       {op.kind === "Entrega" && <Button size="icon" variant="ghost" title="Duplicar" onClick={() => { db.duplicateDelivery(op.id); toast.success("Entrega duplicada"); }}><Copy className="h-4 w-4" /></Button>}
                       <Button size="icon" variant="ghost" title="Editar" onClick={() => op.kind === "Entrega" ? setDeliveryModal({ open: true, editing: op.raw }) : setCollectModal({ open: true, editing: op.raw })}><Pencil className="h-4 w-4" /></Button>
@@ -124,6 +127,7 @@ export function OperationsPage() {
       <DeliveryModal open={deliveryModal.open} editing={deliveryModal.editing} onClose={() => setDeliveryModal({ open: false })} />
       <CollectModal open={collectModal.open} editing={collectModal.editing} onClose={() => setCollectModal({ open: false })} />
       <ConfirmModal open={!!confirm} title={`Excluir ${confirm?.kind.toLowerCase() ?? "registro"}?`} description="Esta ação não pode ser desfeita." onCancel={() => setConfirm(null)} onConfirm={() => { if (confirm?.kind === "Entrega") db.removeDelivery(confirm.id); if (confirm?.kind === "Coleta") db.removeCollect(confirm.id); toast.success("Registro excluído"); setConfirm(null); }} />
+      <ProofCard open={!!proof} item={proof} onClose={() => setProof(null)} />
     </div>
   );
 }
