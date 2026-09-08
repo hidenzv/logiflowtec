@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 export const Route = createFileRoute("/relatorios")({
-  head: () => ({ meta: [{ title: "Relatórios — Embala rapido" }] }),
+  head: () => ({ meta: [{ title: "Relatórios" }] }),
   component: Page,
 });
 

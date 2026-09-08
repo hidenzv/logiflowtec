@@ -48,7 +48,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Embala rapido — Gestão de Entregas e Coletas" },
+      { title: "Gestão de Entregas e Coletas" },
       { name: "description", content: "Sistema offline para controle de entregas, coletas, veículos e romaneios." },
     ],
     links: [{ rel: "stylesheet", href: appCss }],

@@ -7,7 +7,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { StatusBadge } from "@/components/StatusBadge";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Painel de controle — Embala rapido" }] }),
+  head: () => ({ meta: [{ title: "Painel de controle" }] }),
   component: Dashboard,
 });
 

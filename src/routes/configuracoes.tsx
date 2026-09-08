@@ -27,7 +27,7 @@ function loadXlsx() {
 
 
 export const Route = createFileRoute("/configuracoes")({
-  head: () => ({ meta: [{ title: "Configurações — Embala rapido" }] }),
+  head: () => ({ meta: [{ title: "Configurações" }] }),
   component: Page,
 });
 
