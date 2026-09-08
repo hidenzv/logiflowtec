@@ -938,11 +938,15 @@ function Page() {
     reader.readAsArrayBuffer(file);
   }
 
+  const totalAtt = deliveries.reduce((s, d) => s + d.attachments.length, 0) + collects.reduce((s, c) => s + c.attachments.length, 0);
+
   return (
     <div>
-      <PageHeader title="Configurações" description="Backup, importação e exportação de planilhas no padrão Romaneio." />
+      <PageHeader title="Configurações" description="Personalização da empresa, backup, importação e exportação de planilhas e relatórios." />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <BrandingCard />
+
         <Card className="bg-card border-border">
           <CardHeader><CardTitle className="text-base">Planilhas e Romaneios</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -956,46 +960,37 @@ function Page() {
               <input ref={xlsxRef} type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importExcel(f); e.target.value = ""; }} />
             </div>
             {isExcelBusy && <p className="text-xs text-muted-foreground">Preparando planilha...</p>}
-            <div className="border-t border-border pt-4 space-y-2">
-              <p className="text-sm font-medium text-foreground">Backup completo (JSON)</p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={exportData} className="gap-2"><Download className="h-4 w-4" /> Exportar JSON</Button>
-                <Button variant="outline" onClick={() => fileRef.current?.click()} className="gap-2"><Upload className="h-4 w-4" /> Importar JSON</Button>
-                <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importData(f); e.target.value = ""; }} />
-              </div>
-            </div>
           </CardContent>
         </Card>
 
         <Card className="bg-card border-border">
-          <CardHeader><CardTitle className="text-base">Logo do sistema</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Backup e armazenamento local</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">A logo aparece na tela inicial, menu lateral, cabeçalho e nos relatórios exportados.</p>
-            <div className="flex items-center gap-4 rounded-lg border border-border bg-muted/30 p-4">
-              <div className="flex h-20 w-20 items-center justify-center rounded-md bg-white">
-                <img src={logo} alt="Logo atual" className="max-h-16 max-w-16 object-contain" />
-              </div>
-              <div className="flex-1 space-y-2">
-                <p className="text-sm font-medium">{isCustom ? "Logo personalizada ativa" : "Logo padrão do sistema"}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => logoRef.current?.click()} className="gap-2"><ImageIcon className="h-4 w-4" /> Trocar logo</Button>
-                  {isCustom && <Button variant="outline" onClick={() => { logoStore.reset(); toast.success("Logo restaurada"); }} className="gap-2"><RotateCcw className="h-4 w-4" /> Restaurar padrão</Button>}
-                  <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); e.target.value = ""; }} />
-                </div>
-              </div>
+            <p className="text-sm text-muted-foreground">
+              Os dados e as imagens ficam salvos no próprio computador, sem limite de quantidade de registros. Faça um backup periódico.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Entregas</p><p className="text-lg font-semibold">{deliveries.length}</p></div>
+              <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Coletas</p><p className="text-lg font-semibold">{collects.length}</p></div>
+              <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Anexos</p><p className="text-lg font-semibold">{totalAtt}</p></div>
             </div>
-            <p className="text-xs text-muted-foreground">Recomendado: PNG ou JPG quadrado (até 512×512). A imagem é redimensionada automaticamente.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={exportData} disabled={backupBusy} className="gap-2">{backupBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Exportar backup (JSON)</Button>
+              <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={backupBusy} className="gap-2"><Upload className="h-4 w-4" /> Importar backup</Button>
+              <Button variant="ghost" onClick={cleanupOrphans} className="gap-2 text-muted-foreground"><Trash2 className="h-4 w-4" /> Limpar arquivos órfãos</Button>
+              <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importData(f); e.target.value = ""; }} />
+            </div>
           </CardContent>
         </Card>
 
-        <PdfExportCard deliveries={deliveries} collects={collects} logo={logo} />
+        <PdfExportCard deliveries={deliveries} collects={collects} logo={logo} brand={brand} />
 
         <Card className="bg-card border-border lg:col-span-2">
-          <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Sobre o {brand.name}</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
-            <p>Sistema operacional para controle de entregas, coletas e veículos.</p>
-            <p>Funciona 100% offline. Os dados são salvos automaticamente no seu dispositivo.</p>
-            <p className="text-xs">Versão 1.2 — Equipe TI Embala rapido.</p>
+            <p>Sistema para controle de entregas, coletas e veículos.</p>
+            <p>Funciona 100% offline. Os dados e imagens são salvos automaticamente neste computador.</p>
+            <p className="text-xs">Versão 2.0 — armazenamento local ilimitado e identidade visual personalizável.</p>
           </CardContent>
         </Card>
       </div>
