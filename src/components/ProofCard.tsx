@@ -301,6 +301,26 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
   );
 }
 
+function PhotoTile({ a, onOpen }: { a: Attachment; onOpen: () => void }) {
+  const url = useAttachmentUrl(a.id);
+  return (
+    <button type="button" onClick={onOpen} className="group relative overflow-hidden rounded-lg border border-border bg-muted/30">
+      {url ? <img src={url} alt={a.name} loading="lazy" className="h-32 w-full object-cover transition group-hover:scale-105" /> : <div className="h-32 w-full animate-pulse bg-muted" />}
+      <span className="absolute bottom-0 left-0 right-0 truncate bg-black/60 px-2 py-1 text-[10px] text-white">{a.name}</span>
+    </button>
+  );
+}
+
+function FileRow({ a }: { a: Attachment }) {
+  const url = useAttachmentUrl(a.id);
+  return (
+    <li className="flex items-center justify-between rounded border border-border bg-muted/30 px-3 py-2">
+      <span className="truncate">{a.name}</span>
+      {url ? <a href={url} download={a.name} className="inline-flex items-center gap-1 text-xs text-primary hover:underline"><Download className="h-3 w-3" /> Baixar</a> : <span className="text-xs text-muted-foreground">Carregando...</span>}
+    </li>
+  );
+}
+
 function buildInfo(item: Item): { gerais: [string, string][]; comprovante: [string, string][]; observacoes: string } {
   if (item.kind === "Entrega") {
     const d = item.data;
