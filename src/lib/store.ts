@@ -1,10 +1,43 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { idb, STORES, hasIDB, dataUrlToBlob, blobToDataUrl } from "@/lib/idb";
 
-export type DeliveryStatus = "Pendente" | "Em rota" | "Entregue" | "Cancelado";
-export type CollectStatus = "Pendente" | "Em rota" | "Coletado" | "Cancelado";
+// ---------------------------------------------------------------------------
+// Operation kinds & statuses
+// ---------------------------------------------------------------------------
+export type OperationKind = "Entrega" | "Retirada" | "Coleta";
+export const OPERATION_KINDS: OperationKind[] = ["Entrega", "Retirada", "Coleta"];
+
+type BaseStatus = "Pendente" | "Agendada" | "Em preparação" | "Em rota" | "Cancelada" | "Não realizada";
+export type DeliveryStatus = BaseStatus | "Entregue";
+export type PickupStatus = BaseStatus | "Retirada realizada";
+export type CollectStatus = BaseStatus | "Coleta realizada";
+export type AnyStatus = DeliveryStatus | PickupStatus | CollectStatus;
 export type VehicleStatus = "Disponível" | "Em rota" | "Manutenção" | "Inativo";
 
+export const DONE_STATUS: Record<OperationKind, AnyStatus> = { Entrega: "Entregue", Retirada: "Retirada realizada", Coleta: "Coleta realizada" };
+export const STATUS_OPTIONS: Record<OperationKind, AnyStatus[]> = {
+  Entrega: ["Pendente", "Agendada", "Em preparação", "Em rota", "Entregue", "Cancelada", "Não realizada"],
+  Retirada: ["Pendente", "Agendada", "Em preparação", "Em rota", "Retirada realizada", "Cancelada", "Não realizada"],
+  Coleta: ["Pendente", "Agendada", "Em preparação", "Em rota", "Coleta realizada", "Cancelada", "Não realizada"],
+};
+export const ALL_STATUSES: AnyStatus[] = ["Pendente", "Agendada", "Em preparação", "Em rota", "Entregue", "Retirada realizada", "Coleta realizada", "Cancelada", "Não realizada"];
+export const isDone = (s: string) => s === "Entregue" || s === "Retirada realizada" || s === "Coleta realizada" || s === "Coletado";
+export const isCancelled = (s: string) => s === "Cancelada" || s === "Cancelado" || s === "Não realizada";
+export const isOpen = (s: string) => !isDone(s) && !isCancelled(s);
+
+/** Maps legacy status names to the current vocabulary. */
+export function normalizeStatus(s: any, kind: OperationKind): AnyStatus {
+  const v = String(s ?? "Pendente");
+  if (v === "Cancelado") return "Cancelada";
+  if (v === "Coletado") return "Coleta realizada";
+  if (v === "Retirado") return "Retirada realizada";
+  if ((STATUS_OPTIONS[kind] as string[]).includes(v)) return v as AnyStatus;
+  return "Pendente";
+}
+
+// ---------------------------------------------------------------------------
+// Records
+// ---------------------------------------------------------------------------
 /**
  * Attachment metadata. The binary (image/PDF) is NOT stored here — it lives in the
  * IndexedDB "blobs" store under `id`. Use `useAttachmentUrl(id)` or `getAttachmentDataUrl(id)`.
@@ -20,35 +53,53 @@ export interface Attachment {
   dataUrl?: string;
 }
 
-export interface Delivery {
-  id: string;
-  data: string;
-  cliente: string;
-  pedido: string;
+export interface Address {
+  cep: string;
+  endereco: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
   cidade: string;
+  estado: string;
+}
+export const emptyAddress = (): Address => ({ cep: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "" });
+
+/** Fields shared by Entrega, Retirada and Coleta. */
+export interface OperationBase {
+  id: string;
+  pedido: string;          // Número / ID da operação
+  data: string;            // yyyy-mm-dd
+  horario: string;         // HH:mm previsto
+  cliente: string;
+  clienteId?: string;      // link to Customer
+  responsavel: string;     // contato / responsável no cliente
+  telefone: string;
+  endereco: Address;
+  cidade: string;          // kept in sync with endereco.cidade (legacy consumers)
   veiculo: string;
   motorista: string;
-  responsavel: string;
+  material: string;
+  quantidade: string;
+  observacoes: string;
+  attachments: Attachment[];
+  createdAt?: string;
+  finalizadoEm?: string;
+}
+
+export interface Delivery extends OperationBase {
   valorEntrega: number;
   valorCidade: number;
   status: DeliveryStatus;
-  observacoes: string;
-  attachments: Attachment[];
 }
-
-export interface Collect {
-  id: string;
-  data: string;
+export interface Pickup extends OperationBase {
+  status: PickupStatus;
+}
+export interface Collect extends OperationBase {
+  /** Legacy alias of `cliente` (kept in sync). */
   fornecedor: string;
-  pedido: string;
-  cidade: string;
-  veiculo: string;
-  responsavel: string;
-  horario: string;
-  observacoes: string;
   status: CollectStatus;
-  attachments: Attachment[];
 }
+export type AnyOperation = Delivery | Pickup | Collect;
 
 export interface Vehicle {
   id: string;
@@ -60,25 +111,43 @@ export interface Vehicle {
   observacoes: string;
 }
 
+export interface Customer {
+  id: string;
+  nome: string;
+  telefone: string;
+  email: string;
+  documento: string; // CPF/CNPJ
+  responsavel: string;
+  endereco: Address;
+  observacoes: string;
+  createdAt: string;
+}
+
 interface DB {
   deliveries: Delivery[];
+  pickups: Pickup[];
   collects: Collect[];
   vehicles: Vehicle[];
+  customers: Customer[];
 }
 
 export type NewAttachment = { name: string; kind: Attachment["kind"]; mime: string; blob: Blob };
 
 const LEGACY_KEY = "logistica_db_v1";
-const REC_KEYS: (keyof DB)[] = ["deliveries", "collects", "vehicles"];
+const REC_KEYS: (keyof DB)[] = ["deliveries", "pickups", "collects", "vehicles", "customers"];
+export const KIND_KEY: Record<OperationKind, "deliveries" | "pickups" | "collects"> = { Entrega: "deliveries", Retirada: "pickups", Coleta: "collects" };
 
-const seed = (): DB => ({
+function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function today() { return new Date().toISOString().slice(0, 10); }
+
+const seed = (): DB => normalizeDB({
   deliveries: [
     { id: id(), data: today(), cliente: "Mercado Central", pedido: "PED-1042", cidade: "São Paulo", veiculo: "ABC-1D23", motorista: "Carlos Silva", responsavel: "Operação", valorEntrega: 180, valorCidade: 120, status: "Em rota", observacoes: "Entregar até 16h", attachments: [] },
     { id: id(), data: today(), cliente: "Padaria do João", pedido: "PED-1043", cidade: "Guarulhos", veiculo: "DEF-4E56", motorista: "Marcos Lima", responsavel: "Operação", valorEntrega: 95, valorCidade: 60, status: "Entregue", observacoes: "", attachments: [] },
     { id: id(), data: today(), cliente: "Restaurante Bella", pedido: "PED-1044", cidade: "Osasco", veiculo: "ABC-1D23", motorista: "Carlos Silva", responsavel: "Operação", valorEntrega: 140, valorCidade: 80, status: "Pendente", observacoes: "Cliente preferencial", attachments: [] },
   ],
   collects: [
-    { id: id(), data: today(), fornecedor: "Distribuidora ABC", pedido: "COL-2001", cidade: "Campinas", veiculo: "DEF-4E56", responsavel: "Marcos Lima", horario: "09:00", observacoes: "Carga paletizada", status: "Coletado", attachments: [] },
+    { id: id(), data: today(), fornecedor: "Distribuidora ABC", pedido: "COL-2001", cidade: "Campinas", veiculo: "DEF-4E56", responsavel: "Marcos Lima", horario: "09:00", observacoes: "Carga paletizada", status: "Coleta realizada", attachments: [] },
     { id: id(), data: today(), fornecedor: "Indústria XPTO", pedido: "COL-2002", cidade: "Jundiaí", veiculo: "ABC-1D23", responsavel: "Carlos Silva", horario: "14:30", observacoes: "", status: "Em rota", attachments: [] },
   ],
   vehicles: [
@@ -88,29 +157,70 @@ const seed = (): DB => ({
   ],
 });
 
-function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-function today() { return new Date().toISOString().slice(0, 10); }
-
-const emptyDB: DB = { deliveries: [], collects: [], vehicles: [] };
+const emptyDB: DB = { deliveries: [], pickups: [], collects: [], vehicles: [], customers: [] };
 
 function stripAtt(a: any): Attachment {
   const { dataUrl: _d, ...rest } = a ?? {};
   return { id: rest.id || id(), name: rest.name || "arquivo", kind: rest.kind || "outro", mime: rest.mime || "application/octet-stream", createdAt: rest.createdAt || new Date().toISOString(), size: rest.size };
 }
+const str = (v: any) => (v === undefined || v === null ? "" : String(v));
+
+function normalizeAddress(x: any, fallbackCidade = ""): Address {
+  const e = x && typeof x === "object" ? x : {};
+  return {
+    cep: str(e.cep), endereco: str(e.endereco ?? (typeof x === "string" ? x : "")), numero: str(e.numero), complemento: str(e.complemento),
+    bairro: str(e.bairro), cidade: str(e.cidade) || fallbackCidade, estado: str(e.estado).toUpperCase().slice(0, 2),
+  };
+}
+
+function normalizeOp(x: any, kind: OperationKind): OperationBase & { status: AnyStatus } {
+  const endereco = normalizeAddress(x?.endereco, str(x?.cidade));
+  const cliente = str(x?.cliente) || str(x?.fornecedor);
+  return {
+    id: str(x?.id) || id(),
+    pedido: str(x?.pedido),
+    data: str(x?.data) || today(),
+    horario: str(x?.horario),
+    cliente,
+    clienteId: x?.clienteId ? str(x.clienteId) : undefined,
+    responsavel: str(x?.responsavel),
+    telefone: str(x?.telefone),
+    endereco,
+    cidade: str(x?.cidade) || endereco.cidade,
+    veiculo: str(x?.veiculo),
+    motorista: str(x?.motorista) || (kind === "Coleta" ? str(x?.responsavel) : ""),
+    material: str(x?.material),
+    quantidade: str(x?.quantidade),
+    observacoes: str(x?.observacoes),
+    attachments: Array.isArray(x?.attachments) ? x.attachments.map(stripAtt) : [],
+    createdAt: x?.createdAt ? str(x.createdAt) : undefined,
+    finalizadoEm: x?.finalizadoEm ? str(x.finalizadoEm) : undefined,
+    status: normalizeStatus(x?.status, kind),
+  };
+}
+const normDelivery = (x: any): Delivery => ({ ...normalizeOp(x, "Entrega"), valorEntrega: Number(x?.valorEntrega) || 0, valorCidade: Number(x?.valorCidade) || 0, status: normalizeStatus(x?.status, "Entrega") as DeliveryStatus });
+const normPickup = (x: any): Pickup => ({ ...normalizeOp(x, "Retirada"), status: normalizeStatus(x?.status, "Retirada") as PickupStatus });
+const normCollect = (x: any): Collect => { const b = normalizeOp(x, "Coleta"); return { ...b, fornecedor: b.cliente, status: normalizeStatus(x?.status, "Coleta") as CollectStatus }; };
+const normCustomer = (x: any): Customer => ({
+  id: str(x?.id) || id(), nome: str(x?.nome), telefone: str(x?.telefone), email: str(x?.email), documento: str(x?.documento), responsavel: str(x?.responsavel),
+  endereco: normalizeAddress(x?.endereco), observacoes: str(x?.observacoes), createdAt: str(x?.createdAt) || new Date().toISOString(),
+});
 
 function normalizeDB(data: any): DB {
-  const ensureAtt = (x: any): Attachment[] => Array.isArray(x?.attachments) ? x.attachments.map(stripAtt) : [];
+  const arr = (k: string) => (Array.isArray(data?.[k]) ? data[k] : []);
   return {
-    deliveries: Array.isArray(data?.deliveries) ? data.deliveries.map((d: any) => ({ ...d, attachments: ensureAtt(d) })) : [],
-    collects: Array.isArray(data?.collects) ? data.collects.map((c: any) => ({ ...c, pedido: c.pedido ?? "", attachments: ensureAtt(c) })) : [],
-    vehicles: Array.isArray(data?.vehicles) ? data.vehicles : [],
+    deliveries: arr("deliveries").map(normDelivery),
+    pickups: arr("pickups").map(normPickup),
+    collects: arr("collects").map(normCollect),
+    vehicles: arr("vehicles"),
+    customers: arr("customers").map(normCustomer),
   };
 }
 
 /** Extracts legacy inline dataUrls into the blob store. Returns [blobId, Blob][] and mutates nothing. */
 async function extractInlineBlobs(data: any): Promise<[string, Blob][]> {
   const out: [string, Blob][] = [];
-  const lists = [...(Array.isArray(data?.deliveries) ? data.deliveries : []), ...(Array.isArray(data?.collects) ? data.collects : [])];
+  const lists = ["deliveries", "pickups", "collects"].flatMap((k) => (Array.isArray(data?.[k]) ? data[k] : []));
   for (const rec of lists) {
     if (!Array.isArray(rec?.attachments)) continue;
     for (const a of rec.attachments) {
@@ -136,9 +246,13 @@ function notify() { listeners.forEach((l) => l()); }
 async function loadFromDisk(): Promise<void> {
   if (!hasIDB()) { loaded = true; ready = true; return; }
   try {
-    const [d, c, v] = await Promise.all(REC_KEYS.map((k) => idb.get<any[]>(STORES.records, k)));
-    if (d || c || v) {
-      state = normalizeDB({ deliveries: d, collects: c, vehicles: v });
+    const parts = await Promise.all(REC_KEYS.map((k) => idb.get<any[]>(STORES.records, k)));
+    if (parts.some(Boolean)) {
+      const raw: any = {}; REC_KEYS.forEach((k, i) => { raw[k] = parts[i]; });
+      state = normalizeDB(raw);
+      // ensure any newly-added store keys exist on disk (schema upgrade, non-destructive)
+      const missing = REC_KEYS.filter((_, i) => !parts[i]);
+      if (missing.length) await idb.setMany(STORES.records, missing.map((k) => [k, state[k]]));
     } else {
       // First run on v2: migrate legacy localStorage (v1) or seed.
       let legacy: any = null;
@@ -212,74 +326,109 @@ async function storeNew(a: NewAttachment): Promise<Attachment> {
   return att;
 }
 
+/** Re-normalizes a record before writing so legacy/alias fields stay in sync. */
+function prepare<T extends AnyOperation>(kind: OperationKind, rec: any, prev?: T): T {
+  const n = kind === "Entrega" ? normDelivery(rec) : kind === "Retirada" ? normPickup(rec) : normCollect(rec);
+  if (!n.createdAt) n.createdAt = prev?.createdAt ?? new Date().toISOString();
+  if (isDone(n.status) && !n.finalizadoEm) n.finalizadoEm = new Date().toISOString();
+  if (!isDone(n.status)) n.finalizadoEm = undefined;
+  return n as T;
+}
+
+type OpInput<T extends AnyOperation> = Partial<Omit<T, "id" | "attachments" | "status">> & { status: T["status"]; attachments?: Attachment[] };
+
 export const db = {
   newId: id,
   today,
-  // Deliveries
-  addDelivery(d: Omit<Delivery, "id" | "attachments"> & { attachments?: Attachment[] }) {
+
+  // ----- Generic operations (Entrega / Retirada / Coleta) -----
+  list(kind: OperationKind): AnyOperation[] { return state[KIND_KEY[kind]]; },
+  addOperation<T extends AnyOperation>(kind: OperationKind, input: OpInput<T>): string {
     ensureLoaded();
-    const rec: Delivery = { ...d, attachments: d.attachments ?? [], id: id() };
-    state = { ...state, deliveries: [rec, ...state.deliveries] };
-    persist("deliveries");
+    const key = KIND_KEY[kind];
+    const rec = prepare<T>(kind, { ...input, id: id(), attachments: input.attachments ?? [] });
+    state = { ...state, [key]: [rec, ...(state[key] as T[])] };
+    persist(key);
     return rec.id;
   },
-  updateDelivery(d: Delivery) { ensureLoaded(); state = { ...state, deliveries: state.deliveries.map(x => x.id === d.id ? d : x) }; persist("deliveries"); },
-  removeDelivery(id_: string) {
+  updateOperation<T extends AnyOperation>(kind: OperationKind, rec: T) {
     ensureLoaded();
-    const rec = state.deliveries.find(x => x.id === id_);
-    state = { ...state, deliveries: state.deliveries.filter(x => x.id !== id_) };
-    persist("deliveries");
+    const key = KIND_KEY[kind];
+    const list = state[key] as T[];
+    const prev = list.find((x) => x.id === rec.id);
+    const next = prepare<T>(kind, rec, prev);
+    state = { ...state, [key]: list.map((x) => (x.id === rec.id ? next : x)) };
+    persist(key);
+  },
+  removeOperation(kind: OperationKind, id_: string) {
+    ensureLoaded();
+    const key = KIND_KEY[kind];
+    const list = state[key] as AnyOperation[];
+    const rec = list.find((x) => x.id === id_);
+    state = { ...state, [key]: list.filter((x) => x.id !== id_) };
+    persist(key);
     if (rec) deleteBlobs(attIdsOf([rec]));
   },
-  duplicateDelivery(id_: string) {
+  duplicateOperation(kind: OperationKind, id_: string) {
     ensureLoaded();
-    const d = state.deliveries.find(x => x.id === id_); if (!d) return;
-    state = { ...state, deliveries: [{ ...d, id: id(), pedido: d.pedido + "-CÓPIA", status: "Pendente", attachments: [] }, ...state.deliveries] }; persist("deliveries");
+    const key = KIND_KEY[kind];
+    const list = state[key] as AnyOperation[];
+    const d = list.find((x) => x.id === id_); if (!d) return;
+    const copy = prepare(kind, { ...d, id: id(), pedido: d.pedido ? d.pedido + "-CÓPIA" : "", status: "Pendente", attachments: [], createdAt: undefined, finalizadoEm: undefined });
+    state = { ...state, [key]: [copy, ...list] };
+    persist(key);
   },
-  async addDeliveryAttachment(deliveryId: string, a: NewAttachment) {
+  setStatus(kind: OperationKind, id_: string, status: AnyStatus) {
+    const rec = (state[KIND_KEY[kind]] as AnyOperation[]).find((x) => x.id === id_);
+    if (rec) db.updateOperation(kind, { ...rec, status } as AnyOperation);
+  },
+  async addOperationAttachment(kind: OperationKind, opId: string, a: NewAttachment) {
     ensureLoaded();
+    const key = KIND_KEY[kind];
     const att = await storeNew(a);
-    state = { ...state, deliveries: state.deliveries.map(x => x.id === deliveryId ? { ...x, attachments: [att, ...x.attachments] } : x) };
-    persist("deliveries");
+    state = { ...state, [key]: (state[key] as AnyOperation[]).map((x) => (x.id === opId ? { ...x, attachments: [att, ...x.attachments] } : x)) };
+    persist(key);
   },
-  removeDeliveryAttachment(deliveryId: string, attId: string) {
+  removeOperationAttachment(kind: OperationKind, opId: string, attId: string) {
     ensureLoaded();
-    state = { ...state, deliveries: state.deliveries.map(x => x.id === deliveryId ? { ...x, attachments: x.attachments.filter(a => a.id !== attId) } : x) };
-    persist("deliveries");
+    const key = KIND_KEY[kind];
+    state = { ...state, [key]: (state[key] as AnyOperation[]).map((x) => (x.id === opId ? { ...x, attachments: x.attachments.filter((a) => a.id !== attId) } : x)) };
+    persist(key);
     deleteBlobs([attId]);
   },
-  // Collects
-  addCollect(c: Omit<Collect, "id" | "attachments"> & { attachments?: Attachment[] }) {
-    ensureLoaded();
-    const rec: Collect = { ...c, attachments: c.attachments ?? [], id: id() };
-    state = { ...state, collects: [rec, ...state.collects] };
-    persist("collects");
-    return rec.id;
-  },
-  updateCollect(c: Collect) { ensureLoaded(); state = { ...state, collects: state.collects.map(x => x.id === c.id ? c : x) }; persist("collects"); },
-  removeCollect(id_: string) {
-    ensureLoaded();
-    const rec = state.collects.find(x => x.id === id_);
-    state = { ...state, collects: state.collects.filter(x => x.id !== id_) };
-    persist("collects");
-    if (rec) deleteBlobs(attIdsOf([rec]));
-  },
-  async addCollectAttachment(collectId: string, a: NewAttachment) {
-    ensureLoaded();
-    const att = await storeNew(a);
-    state = { ...state, collects: state.collects.map(x => x.id === collectId ? { ...x, attachments: [att, ...x.attachments] } : x) };
-    persist("collects");
-  },
-  removeCollectAttachment(collectId: string, attId: string) {
-    ensureLoaded();
-    state = { ...state, collects: state.collects.map(x => x.id === collectId ? { ...x, attachments: x.attachments.filter(a => a.id !== attId) } : x) };
-    persist("collects");
-    deleteBlobs([attId]);
-  },
-  // Vehicles
+
+  // ----- Backwards-compatible named API -----
+  addDelivery(d: OpInput<Delivery>) { return db.addOperation<Delivery>("Entrega", d); },
+  updateDelivery(d: Delivery) { db.updateOperation("Entrega", d); },
+  removeDelivery(id_: string) { db.removeOperation("Entrega", id_); },
+  duplicateDelivery(id_: string) { db.duplicateOperation("Entrega", id_); },
+  addDeliveryAttachment(deliveryId: string, a: NewAttachment) { return db.addOperationAttachment("Entrega", deliveryId, a); },
+  removeDeliveryAttachment(deliveryId: string, attId: string) { db.removeOperationAttachment("Entrega", deliveryId, attId); },
+  addPickup(p: OpInput<Pickup>) { return db.addOperation<Pickup>("Retirada", p); },
+  updatePickup(p: Pickup) { db.updateOperation("Retirada", p); },
+  removePickup(id_: string) { db.removeOperation("Retirada", id_); },
+  addCollect(c: OpInput<Collect>) { return db.addOperation<Collect>("Coleta", c); },
+  updateCollect(c: Collect) { db.updateOperation("Coleta", c); },
+  removeCollect(id_: string) { db.removeOperation("Coleta", id_); },
+  addCollectAttachment(collectId: string, a: NewAttachment) { return db.addOperationAttachment("Coleta", collectId, a); },
+  removeCollectAttachment(collectId: string, attId: string) { db.removeOperationAttachment("Coleta", collectId, attId); },
+
+  // ----- Vehicles -----
   addVehicle(v: Omit<Vehicle, "id">) { ensureLoaded(); state = { ...state, vehicles: [{ ...v, id: id() }, ...state.vehicles] }; persist("vehicles"); },
   updateVehicle(v: Vehicle) { ensureLoaded(); state = { ...state, vehicles: state.vehicles.map(x => x.id === v.id ? v : x) }; persist("vehicles"); },
   removeVehicle(id_: string) { ensureLoaded(); state = { ...state, vehicles: state.vehicles.filter(x => x.id !== id_) }; persist("vehicles"); },
+
+  // ----- Customers -----
+  addCustomer(c: Omit<Customer, "id" | "createdAt">): string {
+    ensureLoaded();
+    const rec = normCustomer({ ...c, id: id(), createdAt: new Date().toISOString() });
+    state = { ...state, customers: [rec, ...state.customers] };
+    persist("customers");
+    return rec.id;
+  },
+  updateCustomer(c: Customer) { ensureLoaded(); state = { ...state, customers: state.customers.map(x => x.id === c.id ? normCustomer(c) : x) }; persist("customers"); },
+  removeCustomer(id_: string) { ensureLoaded(); state = { ...state, customers: state.customers.filter(x => x.id !== id_) }; persist("customers"); },
+  findCustomer(id_: string | undefined) { return id_ ? state.customers.find((c) => c.id === id_) : undefined; },
 
   /** Full backup including images (as data URLs). Async because blobs are read from disk. */
   async exportJSON(): Promise<string> {
@@ -291,10 +440,17 @@ export const db = {
         return blob ? { ...a, dataUrl: await blobToDataUrl(blob) } : a;
       })),
     })));
-    const out = { version: 2, deliveries: await withBlobs(state.deliveries), collects: await withBlobs(state.collects), vehicles: state.vehicles };
+    const out = {
+      version: 3,
+      deliveries: await withBlobs(state.deliveries),
+      pickups: await withBlobs(state.pickups),
+      collects: await withBlobs(state.collects),
+      vehicles: state.vehicles,
+      customers: state.customers,
+    };
     return JSON.stringify(out);
   },
-  /** Restores a backup (v1 or v2). Replaces everything, including images. */
+  /** Restores a backup (v1, v2 or v3). Replaces everything, including images. */
   async importJSON(json: string) {
     const parsed = JSON.parse(json);
     const blobs = await extractInlineBlobs(parsed);
@@ -308,7 +464,7 @@ export const db = {
   /** Removes blobs that no record references anymore. */
   async cleanupOrphanBlobs(): Promise<number> {
     if (!hasIDB()) return 0;
-    const used = new Set(attIdsOf([...state.deliveries, ...state.collects]));
+    const used = new Set(attIdsOf([...state.deliveries, ...state.pickups, ...state.collects]));
     const keys = (await idb.keys(STORES.blobs)).map(String).filter((k) => !used.has(k));
     await idb.delMany(STORES.blobs, keys);
     return keys.length;
