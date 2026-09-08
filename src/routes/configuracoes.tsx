@@ -228,14 +228,14 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
       const statusLabel: Record<ReportStatus, string> = { todos: "Todos", pendente: "Pendente", em_rota: "Em rota", finalizado: "Entregue / Coletado", cancelado: "Cancelado" };
 
       // Header band
-      doc.setFillColor(255, 176, 0);
+      doc.setFillColor(pr, pg, pb);
       doc.rect(0, 0, pageW, 22, "F");
       try { doc.addImage(logo, "PNG", 8, 4, 14, 14); } catch { /* ignore */ }
       doc.setTextColor(20, 20, 20);
       doc.setFont("helvetica", "bold"); doc.setFontSize(15);
       doc.text(`Relatório de ${typeLabel[tipo]}`, 26, 11);
       doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-      doc.text("Embala Rápido Embalagens — controle logístico operacional", 26, 17);
+      doc.text(brand.documentName, 26, 17);
       doc.setFontSize(9);
       doc.text(`Período: ${formatBr(from)} a ${formatBr(to)}`, pageW - 8, 9, { align: "right" });
       doc.text(`Filtro: ${statusLabel[status]}`, pageW - 8, 14, { align: "right" });
@@ -255,7 +255,7 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
       doc.setDrawColor(231, 220, 200);
       kpis.forEach(([label, val]) => {
         doc.setFillColor(255, 250, 242); doc.rect(kx, ky, kpiW - 2, 14, "FD");
-        doc.setFillColor(255, 176, 0); doc.rect(kx, ky, 2, 14, "F");
+        doc.setFillColor(pr, pg, pb); doc.rect(kx, ky, 2, 14, "F");
         doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(110, 100, 85);
         doc.text(label.toUpperCase(), kx + 4, ky + 5);
         doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(20, 20, 20);
@@ -268,17 +268,17 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
         head: [["#", "Data", "Tipo", "Cliente / Fornecedor", "Pedido", "Cidade", "Veículo", "Responsável", "Status", "Valor", "Observações"]],
         body: rows.map((r, i) => [String(i + 1), formatBr(r.data), r.tipo, r.nome, r.pedido || "—", r.cidade || "—", r.veiculo || "—", r.responsavel || "—", r.status, r.valor ? brl(r.valor) : "—", r.observacoes || ""]),
         styles: { font: "helvetica", fontSize: 8, cellPadding: 1.8, lineColor: [215, 209, 197], lineWidth: 0.1, textColor: [32, 32, 32] },
-        headStyles: { fillColor: [255, 176, 0], textColor: [22, 22, 22], fontStyle: "bold", halign: "left" },
+        headStyles: { fillColor: [pr, pg, pb], textColor: [22, 22, 22], fontStyle: "bold", halign: "left" },
         alternateRowStyles: { fillColor: [255, 250, 242] },
         margin: { left: 8, right: 8 },
         didDrawPage: () => {
           const page = doc.getCurrentPageInfo().pageNumber;
           doc.setFontSize(8); doc.setTextColor(120, 120, 120);
-          doc.text(`Embala rapido — ${rows.length} registro(s)`, 8, pageH - 4);
+          doc.text(`${brand.name} — ${rows.length} registro(s)`, 8, pageH - 4);
           doc.text(`Página ${page}`, pageW - 8, pageH - 4, { align: "right" });
         },
       });
-      doc.save(`relatorio_embalarapido_${fileStamp()}.pdf`);
+      doc.save(`relatorio_${slug(brand.name)}_${fileStamp()}.pdf`);
       toast.success("PDF baixado");
     } catch (err) {
       console.error(err); toast.error("Falha ao gerar o PDF");
@@ -314,7 +314,7 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
       // 0: Title
       aoa.push([`RELATÓRIO DE ${typeLabel[tipo].toUpperCase()}`, ...blank(COLS - 1)]);
       // 1: Subtitle + info Período
-      aoa.push(["Embala Rápido Embalagens — controle logístico operacional", ...blank(6), `Período`, `${formatBr(from)} a ${formatBr(to)}`, "", ""]);
+      aoa.push([brand.documentName, ...blank(6), `Período`, `${formatBr(from)} a ${formatBr(to)}`, "", ""]);
       // 2: info Filtro
       aoa.push([...blank(7), `Filtro`, `${statusLabel[status]}`, "", ""]);
       // 3: info Gerado em
@@ -384,7 +384,7 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
         { s: { r: 9, c: 5 }, e: { r: 9, c: 10 } },
       ];
 
-      const ORANGE = "FFFFB000";
+      const ORANGE = "FF" + primaryHex;
       const ORANGE_SOFT = "FFFFF1D6";
       const CREAM = "FFFFFAF2";
       const DARK = "FF1A1A1A";
@@ -539,7 +539,7 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Relatório");
-      XLSX.writeFile(wb, `relatorio_embalarapido_${fileStamp()}.xlsx`);
+      XLSX.writeFile(wb, `relatorio_${slug(brand.name)}_${fileStamp()}.xlsx`);
       toast.success("Excel baixado");
     } catch (err) {
       console.error(err); toast.error("Falha ao gerar o Excel");
@@ -551,7 +551,7 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
     if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
     setBusy("print");
     try {
-      const html = buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt: new Date() });
+      const html = buildReportHtml({ rows, logo, brand, tipo, from, to, status, generatedAt: new Date() });
       const reportWindow = window.open("", "_blank", "width=1100,height=800");
       if (!reportWindow) { toast.error("Não foi possível abrir a visualização do relatório"); return; }
       reportWindow.document.open();
@@ -640,7 +640,7 @@ function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Deli
   );
 }
 
-function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { rows: ReportRow[]; logo: string; tipo: ReportTipo; from: string; to: string; status: ReportStatus; generatedAt: Date }) {
+function buildReportHtml({ rows, logo, brand, tipo, from, to, status, generatedAt }: { rows: ReportRow[]; logo: string; brand: Branding; tipo: ReportTipo; from: string; to: string; status: ReportStatus; generatedAt: Date }) {
   const deliveriesCount = rows.filter((row) => row.tipo === "Entrega").length;
   const collectsCount = rows.filter((row) => row.tipo === "Coleta").length;
   const valueTotal = rows.reduce((sum, row) => sum + row.valor, 0);
@@ -678,16 +678,16 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <title>Relatório PDF — Embala rapido</title>
+  <title>Relatório PDF — ${escapeHtml(brand.name)}</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #f4f1ea; color: #202124; font-family: Arial, Helvetica, sans-serif; }
     .sheet { width: 1120px; margin: 0 auto; padding: 24px; }
     .toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0; background: #f4f1ea; }
-    .toolbar button { border: 0; border-radius: 6px; padding: 10px 14px; background: #ff9900; color: #fff; font-weight: 700; cursor: pointer; }
+    .toolbar button { border: 0; border-radius: 6px; padding: 10px 14px; background: ${brand.colors.primary}; color: #fff; font-weight: 700; cursor: pointer; }
     .toolbar button.secondary { background: #343434; }
     .page { min-height: 780px; background: #fff; border: 1px solid #ded6c8; box-shadow: 0 14px 40px rgba(60, 45, 20, .16); padding: 26px; }
-    header { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; border-bottom: 4px solid #ffb000; padding-bottom: 16px; }
+    header { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; border-bottom: 4px solid ${brand.colors.primary}; padding-bottom: 16px; }
     .brand { display: flex; gap: 16px; align-items: center; }
     .brand img { width: 74px; height: 74px; object-fit: contain; border: 1px solid #eee; border-radius: 8px; padding: 6px; }
     h1 { margin: 0; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; }
@@ -697,7 +697,7 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
     .meta div:last-child { border-bottom: 0; }
     .meta b { color: #111; }
     .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0; }
-    .kpi { border: 1px solid #e7dcc8; border-left: 5px solid #ffb000; border-radius: 8px; padding: 10px; background: #fffaf2; }
+    .kpi { border: 1px solid #e7dcc8; border-left: 5px solid ${brand.colors.primary}; border-radius: 8px; padding: 10px; background: #fffaf2; }
     .kpi p { margin: 0 0 5px; color: #6b6258; font-size: 11px; text-transform: uppercase; }
     .kpi strong { font-size: 20px; }
     .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
@@ -707,7 +707,7 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
     .chips span { border-radius: 999px; background: #f2eadc; padding: 5px 8px; font-size: 11px; }
     table { width: 100%; border-collapse: collapse; font-size: 10.4px; }
     thead { display: table-header-group; }
-    th { background: #ffb000; color: #161616; border: 1px solid #111; padding: 7px 5px; text-align: left; text-transform: uppercase; }
+    th { background: ${brand.colors.primary}; color: #161616; border: 1px solid #111; padding: 7px 5px; text-align: left; text-transform: uppercase; }
     td { border: 1px solid #d7d1c5; padding: 6px 5px; vertical-align: top; word-break: break-word; }
     tbody tr:nth-child(even) td { background: #fffaf2; }
     .badge { display: inline-block; min-width: 58px; text-align: center; border-radius: 999px; background: #f1eee8; padding: 3px 7px; font-weight: 700; }
@@ -729,8 +729,8 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
     <section class="page">
       <header>
         <div class="brand">
-          <img src="${escapeHtml(logo)}" alt="Logo Embala rapido" />
-          <div><h1>Relatório de ${escapeHtml(typeLabel[tipo])}</h1><p class="sub">Embala Rápido Embalagens — controle logístico operacional</p></div>
+          <img src="${escapeHtml(logo)}" alt="Logo" />
+          <div><h1>Relatório de ${escapeHtml(typeLabel[tipo])}</h1><p class="sub">${escapeHtml(brand.documentName)}</p></div>
         </div>
         <div class="meta">
           <div><span>Período</span><b>${formatBr(from)} a ${formatBr(to)}</b></div>
@@ -753,7 +753,7 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
         <thead><tr><th>#</th><th>Data</th><th>Tipo</th><th>Cliente / Fornecedor</th><th>Pedido</th><th>Cidade</th><th>Veículo</th><th>Responsável</th><th>Status</th><th>Valor</th><th>Observações</th></tr></thead>
         <tbody>${rowHtml}</tbody>
       </table>
-      <footer><span>Embala rapido — relatório gerado pelo sistema</span><span>${rows.length} registro(s)</span></footer>
+      <footer><span>${escapeHtml(brand.name)} — relatório gerado pelo sistema</span><span>${rows.length} registro(s)</span></footer>
     </section>
   </main>
 </body>
@@ -807,7 +807,7 @@ function Page() {
     buildRomaneioXlsx(XLSX, [
       ["2026-05-18", "Andrea", "Bolhas", "Americana", "Caminhão", "Gabriel", "Ramos", "Entrega", ""],
       ["2026-05-18", "Loja", "Retirada", "Americana", "Caminhão", "Gabriel", "Ramos", "Coleta", ""],
-    ], "modelo_romaneio_embalarapido.xlsx");
+    ], `modelo_romaneio_${slug(brand.name)}.xlsx`);
     setIsExcelBusy(false);
     toast.success("Modelo baixado");
   }
@@ -821,7 +821,7 @@ function Page() {
     const XLSX = await loadXlsx();
     const today = new Date();
     const stamp = today.toISOString().slice(0, 10);
-    buildRomaneioXlsx(XLSX, all, `romaneio_embalarapido_${stamp}.xlsx`);
+    buildRomaneioXlsx(XLSX, all, `romaneio_${slug(brand.name)}_${stamp}.xlsx`);
     setIsExcelBusy(false);
     toast.success(`${all.length} movimentação(ões) exportada(s)`);
   }
@@ -831,7 +831,7 @@ function Page() {
     const dates = rows.map((r) => String(r[0])).filter(Boolean).sort();
     const periodo = dates.length ? `${formatBr(dates[0])} a ${formatBr(dates[dates.length - 1])}` : "—";
     const aoa: any[][] = [
-      ["EMBALA RÁPIDO EMBALAGENS", "", "", "", "", "ROMANEIO ENTREGAS", "", "", ""],
+      [brand.name.toUpperCase(), "", "", "", "", "ROMANEIO ENTREGAS", "", "", ""],
       ["", "", "", "", "", periodo, "", "", ""],
       headers,
       ...rows,
