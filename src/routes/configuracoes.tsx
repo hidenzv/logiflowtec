@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { db, useDB, type Collect, type Delivery, type DeliveryStatus } from "@/lib/store";
-import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
+import { useBranding, useLogo, hexToRgb, type Branding } from "@/lib/branding";
 import { PageHeader } from "@/components/PageHeader";
+import { BrandingCard } from "@/components/BrandingCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw, FileText, Printer, Loader2 } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, FileText, Printer, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMemo, useRef, useState } from "react";
+
+const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "sistema";
 
 type JsPdfModule = typeof import("jspdf");
 type AutoTableModule = typeof import("jspdf-autotable");
@@ -149,7 +152,9 @@ function parseExcelDate(v: unknown): string {
   return db.today();
 }
 
-function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[]; collects: Collect[]; logo: string }) {
+function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Delivery[]; collects: Collect[]; logo: string; brand: Branding }) {
+  const [pr, pg, pb] = hexToRgb(brand.colors.primary);
+  const primaryHex = brand.colors.primary.replace("#", "").toUpperCase();
   const currentMonth = isoLocal(new Date()).slice(0, 7);
   const initial = defaultRange("mes_atual", currentMonth);
   const [tipo, setTipo] = useState<ReportTipo>("ambos");
