@@ -8,7 +8,7 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 700,
     backgroundColor: "#ffffff",
-    title: "Embala rapido",
+    title: "Sistema de Entregas",
     icon: path.join(__dirname, "icon.ico"),
     autoHideMenuBar: true,
     webPreferences: {
