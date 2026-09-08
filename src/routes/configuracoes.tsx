@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { db, useDB, type Collect, type Delivery, type DeliveryStatus } from "@/lib/store";
-import { logoStore, useLogo, useIsCustomLogo } from "@/lib/logo";
+import { useBranding, useLogo, hexToRgb, type Branding } from "@/lib/branding";
 import { PageHeader } from "@/components/PageHeader";
+import { BrandingCard } from "@/components/BrandingCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, FileDown, Image as ImageIcon, RotateCcw, FileText, Printer, Loader2 } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, FileDown, FileText, Printer, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMemo, useRef, useState } from "react";
+
+const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "sistema";
 
 type JsPdfModule = typeof import("jspdf");
 type AutoTableModule = typeof import("jspdf-autotable");
@@ -27,7 +30,7 @@ function loadXlsx() {
 
 
 export const Route = createFileRoute("/configuracoes")({
-  head: () => ({ meta: [{ title: "Configurações — Embala rapido" }] }),
+  head: () => ({ meta: [{ title: "Configurações" }] }),
   component: Page,
 });
 
@@ -149,7 +152,9 @@ function parseExcelDate(v: unknown): string {
   return db.today();
 }
 
-function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[]; collects: Collect[]; logo: string }) {
+function PdfExportCard({ deliveries, collects, logo, brand }: { deliveries: Delivery[]; collects: Collect[]; logo: string; brand: Branding }) {
+  const [pr, pg, pb] = hexToRgb(brand.colors.primary);
+  const primaryHex = brand.colors.primary.replace("#", "").toUpperCase();
   const currentMonth = isoLocal(new Date()).slice(0, 7);
   const initial = defaultRange("mes_atual", currentMonth);
   const [tipo, setTipo] = useState<ReportTipo>("ambos");
@@ -223,14 +228,14 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
       const statusLabel: Record<ReportStatus, string> = { todos: "Todos", pendente: "Pendente", em_rota: "Em rota", finalizado: "Entregue / Coletado", cancelado: "Cancelado" };
 
       // Header band
-      doc.setFillColor(255, 176, 0);
+      doc.setFillColor(pr, pg, pb);
       doc.rect(0, 0, pageW, 22, "F");
       try { doc.addImage(logo, "PNG", 8, 4, 14, 14); } catch { /* ignore */ }
       doc.setTextColor(20, 20, 20);
       doc.setFont("helvetica", "bold"); doc.setFontSize(15);
       doc.text(`Relatório de ${typeLabel[tipo]}`, 26, 11);
       doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-      doc.text("Embala Rápido Embalagens — controle logístico operacional", 26, 17);
+      doc.text(brand.documentName, 26, 17);
       doc.setFontSize(9);
       doc.text(`Período: ${formatBr(from)} a ${formatBr(to)}`, pageW - 8, 9, { align: "right" });
       doc.text(`Filtro: ${statusLabel[status]}`, pageW - 8, 14, { align: "right" });
@@ -250,7 +255,7 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
       doc.setDrawColor(231, 220, 200);
       kpis.forEach(([label, val]) => {
         doc.setFillColor(255, 250, 242); doc.rect(kx, ky, kpiW - 2, 14, "FD");
-        doc.setFillColor(255, 176, 0); doc.rect(kx, ky, 2, 14, "F");
+        doc.setFillColor(pr, pg, pb); doc.rect(kx, ky, 2, 14, "F");
         doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(110, 100, 85);
         doc.text(label.toUpperCase(), kx + 4, ky + 5);
         doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(20, 20, 20);
@@ -263,17 +268,17 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
         head: [["#", "Data", "Tipo", "Cliente / Fornecedor", "Pedido", "Cidade", "Veículo", "Responsável", "Status", "Valor", "Observações"]],
         body: rows.map((r, i) => [String(i + 1), formatBr(r.data), r.tipo, r.nome, r.pedido || "—", r.cidade || "—", r.veiculo || "—", r.responsavel || "—", r.status, r.valor ? brl(r.valor) : "—", r.observacoes || ""]),
         styles: { font: "helvetica", fontSize: 8, cellPadding: 1.8, lineColor: [215, 209, 197], lineWidth: 0.1, textColor: [32, 32, 32] },
-        headStyles: { fillColor: [255, 176, 0], textColor: [22, 22, 22], fontStyle: "bold", halign: "left" },
+        headStyles: { fillColor: [pr, pg, pb], textColor: [22, 22, 22], fontStyle: "bold", halign: "left" },
         alternateRowStyles: { fillColor: [255, 250, 242] },
         margin: { left: 8, right: 8 },
         didDrawPage: () => {
           const page = doc.getCurrentPageInfo().pageNumber;
           doc.setFontSize(8); doc.setTextColor(120, 120, 120);
-          doc.text(`Embala rapido — ${rows.length} registro(s)`, 8, pageH - 4);
+          doc.text(`${brand.name} — ${rows.length} registro(s)`, 8, pageH - 4);
           doc.text(`Página ${page}`, pageW - 8, pageH - 4, { align: "right" });
         },
       });
-      doc.save(`relatorio_embalarapido_${fileStamp()}.pdf`);
+      doc.save(`relatorio_${slug(brand.name)}_${fileStamp()}.pdf`);
       toast.success("PDF baixado");
     } catch (err) {
       console.error(err); toast.error("Falha ao gerar o PDF");
@@ -309,7 +314,7 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
       // 0: Title
       aoa.push([`RELATÓRIO DE ${typeLabel[tipo].toUpperCase()}`, ...blank(COLS - 1)]);
       // 1: Subtitle + info Período
-      aoa.push(["Embala Rápido Embalagens — controle logístico operacional", ...blank(6), `Período`, `${formatBr(from)} a ${formatBr(to)}`, "", ""]);
+      aoa.push([brand.documentName, ...blank(6), `Período`, `${formatBr(from)} a ${formatBr(to)}`, "", ""]);
       // 2: info Filtro
       aoa.push([...blank(7), `Filtro`, `${statusLabel[status]}`, "", ""]);
       // 3: info Gerado em
@@ -379,7 +384,7 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
         { s: { r: 9, c: 5 }, e: { r: 9, c: 10 } },
       ];
 
-      const ORANGE = "FFFFB000";
+      const ORANGE = "FF" + primaryHex;
       const ORANGE_SOFT = "FFFFF1D6";
       const CREAM = "FFFFFAF2";
       const DARK = "FF1A1A1A";
@@ -534,7 +539,7 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Relatório");
-      XLSX.writeFile(wb, `relatorio_embalarapido_${fileStamp()}.xlsx`);
+      XLSX.writeFile(wb, `relatorio_${slug(brand.name)}_${fileStamp()}.xlsx`);
       toast.success("Excel baixado");
     } catch (err) {
       console.error(err); toast.error("Falha ao gerar o Excel");
@@ -546,7 +551,7 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
     if (!rows.length) { toast.error("Nenhum registro encontrado para o filtro selecionado"); return; }
     setBusy("print");
     try {
-      const html = buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt: new Date() });
+      const html = buildReportHtml({ rows, logo, brand, tipo, from, to, status, generatedAt: new Date() });
       const reportWindow = window.open("", "_blank", "width=1100,height=800");
       if (!reportWindow) { toast.error("Não foi possível abrir a visualização do relatório"); return; }
       reportWindow.document.open();
@@ -635,7 +640,7 @@ function PdfExportCard({ deliveries, collects, logo }: { deliveries: Delivery[];
   );
 }
 
-function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { rows: ReportRow[]; logo: string; tipo: ReportTipo; from: string; to: string; status: ReportStatus; generatedAt: Date }) {
+function buildReportHtml({ rows, logo, brand, tipo, from, to, status, generatedAt }: { rows: ReportRow[]; logo: string; brand: Branding; tipo: ReportTipo; from: string; to: string; status: ReportStatus; generatedAt: Date }) {
   const deliveriesCount = rows.filter((row) => row.tipo === "Entrega").length;
   const collectsCount = rows.filter((row) => row.tipo === "Coleta").length;
   const valueTotal = rows.reduce((sum, row) => sum + row.valor, 0);
@@ -673,16 +678,16 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <title>Relatório PDF — Embala rapido</title>
+  <title>Relatório PDF — ${escapeHtml(brand.name)}</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #f4f1ea; color: #202124; font-family: Arial, Helvetica, sans-serif; }
     .sheet { width: 1120px; margin: 0 auto; padding: 24px; }
     .toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0; background: #f4f1ea; }
-    .toolbar button { border: 0; border-radius: 6px; padding: 10px 14px; background: #ff9900; color: #fff; font-weight: 700; cursor: pointer; }
+    .toolbar button { border: 0; border-radius: 6px; padding: 10px 14px; background: ${brand.colors.primary}; color: #fff; font-weight: 700; cursor: pointer; }
     .toolbar button.secondary { background: #343434; }
     .page { min-height: 780px; background: #fff; border: 1px solid #ded6c8; box-shadow: 0 14px 40px rgba(60, 45, 20, .16); padding: 26px; }
-    header { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; border-bottom: 4px solid #ffb000; padding-bottom: 16px; }
+    header { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; border-bottom: 4px solid ${brand.colors.primary}; padding-bottom: 16px; }
     .brand { display: flex; gap: 16px; align-items: center; }
     .brand img { width: 74px; height: 74px; object-fit: contain; border: 1px solid #eee; border-radius: 8px; padding: 6px; }
     h1 { margin: 0; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; }
@@ -692,7 +697,7 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
     .meta div:last-child { border-bottom: 0; }
     .meta b { color: #111; }
     .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0; }
-    .kpi { border: 1px solid #e7dcc8; border-left: 5px solid #ffb000; border-radius: 8px; padding: 10px; background: #fffaf2; }
+    .kpi { border: 1px solid #e7dcc8; border-left: 5px solid ${brand.colors.primary}; border-radius: 8px; padding: 10px; background: #fffaf2; }
     .kpi p { margin: 0 0 5px; color: #6b6258; font-size: 11px; text-transform: uppercase; }
     .kpi strong { font-size: 20px; }
     .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
@@ -702,7 +707,7 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
     .chips span { border-radius: 999px; background: #f2eadc; padding: 5px 8px; font-size: 11px; }
     table { width: 100%; border-collapse: collapse; font-size: 10.4px; }
     thead { display: table-header-group; }
-    th { background: #ffb000; color: #161616; border: 1px solid #111; padding: 7px 5px; text-align: left; text-transform: uppercase; }
+    th { background: ${brand.colors.primary}; color: #161616; border: 1px solid #111; padding: 7px 5px; text-align: left; text-transform: uppercase; }
     td { border: 1px solid #d7d1c5; padding: 6px 5px; vertical-align: top; word-break: break-word; }
     tbody tr:nth-child(even) td { background: #fffaf2; }
     .badge { display: inline-block; min-width: 58px; text-align: center; border-radius: 999px; background: #f1eee8; padding: 3px 7px; font-weight: 700; }
@@ -724,8 +729,8 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
     <section class="page">
       <header>
         <div class="brand">
-          <img src="${escapeHtml(logo)}" alt="Logo Embala rapido" />
-          <div><h1>Relatório de ${escapeHtml(typeLabel[tipo])}</h1><p class="sub">Embala Rápido Embalagens — controle logístico operacional</p></div>
+          <img src="${escapeHtml(logo)}" alt="Logo" />
+          <div><h1>Relatório de ${escapeHtml(typeLabel[tipo])}</h1><p class="sub">${escapeHtml(brand.documentName)}</p></div>
         </div>
         <div class="meta">
           <div><span>Período</span><b>${formatBr(from)} a ${formatBr(to)}</b></div>
@@ -748,7 +753,7 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
         <thead><tr><th>#</th><th>Data</th><th>Tipo</th><th>Cliente / Fornecedor</th><th>Pedido</th><th>Cidade</th><th>Veículo</th><th>Responsável</th><th>Status</th><th>Valor</th><th>Observações</th></tr></thead>
         <tbody>${rowHtml}</tbody>
       </table>
-      <footer><span>Embala rapido — relatório gerado pelo sistema</span><span>${rows.length} registro(s)</span></footer>
+      <footer><span>${escapeHtml(brand.name)} — relatório gerado pelo sistema</span><span>${rows.length} registro(s)</span></footer>
     </section>
   </main>
 </body>
@@ -758,53 +763,42 @@ function buildReportHtml({ rows, logo, tipo, from, to, status, generatedAt }: { 
 function Page() {
   const fileRef = useRef<HTMLInputElement>(null);
   const xlsxRef = useRef<HTMLInputElement>(null);
-  const logoRef = useRef<HTMLInputElement>(null);
   const [isExcelBusy, setIsExcelBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
   const { deliveries, collects } = useDB();
   const logo = useLogo();
-  const isCustom = useIsCustomLogo();
+  const brand = useBranding();
 
-  function handleLogoUpload(file: File) {
-    if (!file.type.startsWith("image/")) { toast.error("Selecione uma imagem (PNG ou JPG)"); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const max = 512;
-        const scale = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(img.width * scale));
-        c.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = c.getContext("2d");
-        if (!ctx) { logoStore.set(String(reader.result)); toast.success("Logo atualizada"); return; }
-        ctx.drawImage(img, 0, 0, c.width, c.height);
-        const isPng = file.type === "image/png";
-        logoStore.set(c.toDataURL(isPng ? "image/png" : "image/jpeg", 0.92));
-        toast.success("Logo atualizada em todo o sistema");
-      };
-      img.onerror = () => { logoStore.set(String(reader.result)); toast.success("Logo atualizada"); };
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => toast.error("Falha ao ler imagem");
-    reader.readAsDataURL(file);
-  }
-
-  function exportData() {
-    const blob = new Blob([db.exportJSON()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `embalarapido_backup_${new Date().toISOString().slice(0, 10)}.json`; a.click();
-    URL.revokeObjectURL(url);
-    toast.success("Backup exportado");
+  async function exportData() {
+    setBackupBusy(true);
+    try {
+      const json = await db.exportJSON();
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `${slug(brand.name)}_backup_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast.success("Backup exportado (com imagens)");
+    } catch (e) { console.error(e); toast.error("Falha ao exportar backup"); }
+    finally { setBackupBusy(false); }
   }
 
   function importData(file: File) {
+    if (!window.confirm("Importar o backup substitui todos os dados e imagens atuais. Continuar?")) return;
+    setBackupBusy(true);
     const reader = new FileReader();
-    reader.onload = () => {
-      try { db.importJSON(String(reader.result)); toast.success("Backup importado"); }
+    reader.onload = async () => {
+      try { await db.importJSON(String(reader.result)); toast.success("Backup importado"); }
       catch { toast.error("Arquivo inválido"); }
+      finally { setBackupBusy(false); }
     };
+    reader.onerror = () => { setBackupBusy(false); toast.error("Falha ao ler arquivo"); };
     reader.readAsText(file);
+  }
+
+  async function cleanupOrphans() {
+    try { const n = await db.cleanupOrphanBlobs(); toast.success(n ? `${n} arquivo(s) órfão(s) removido(s)` : "Nenhum arquivo órfão encontrado"); }
+    catch { toast.error("Falha na limpeza"); }
   }
 
   async function downloadTemplate() {
@@ -813,7 +807,7 @@ function Page() {
     buildRomaneioXlsx(XLSX, [
       ["2026-05-18", "Andrea", "Bolhas", "Americana", "Caminhão", "Gabriel", "Ramos", "Entrega", ""],
       ["2026-05-18", "Loja", "Retirada", "Americana", "Caminhão", "Gabriel", "Ramos", "Coleta", ""],
-    ], "modelo_romaneio_embalarapido.xlsx");
+    ], `modelo_romaneio_${slug(brand.name)}.xlsx`);
     setIsExcelBusy(false);
     toast.success("Modelo baixado");
   }
@@ -827,7 +821,7 @@ function Page() {
     const XLSX = await loadXlsx();
     const today = new Date();
     const stamp = today.toISOString().slice(0, 10);
-    buildRomaneioXlsx(XLSX, all, `romaneio_embalarapido_${stamp}.xlsx`);
+    buildRomaneioXlsx(XLSX, all, `romaneio_${slug(brand.name)}_${stamp}.xlsx`);
     setIsExcelBusy(false);
     toast.success(`${all.length} movimentação(ões) exportada(s)`);
   }
@@ -837,7 +831,7 @@ function Page() {
     const dates = rows.map((r) => String(r[0])).filter(Boolean).sort();
     const periodo = dates.length ? `${formatBr(dates[0])} a ${formatBr(dates[dates.length - 1])}` : "—";
     const aoa: any[][] = [
-      ["EMBALA RÁPIDO EMBALAGENS", "", "", "", "", "ROMANEIO ENTREGAS", "", "", ""],
+      [brand.name.toUpperCase(), "", "", "", "", "ROMANEIO ENTREGAS", "", "", ""],
       ["", "", "", "", "", periodo, "", "", ""],
       headers,
       ...rows,
@@ -944,11 +938,15 @@ function Page() {
     reader.readAsArrayBuffer(file);
   }
 
+  const totalAtt = deliveries.reduce((s, d) => s + d.attachments.length, 0) + collects.reduce((s, c) => s + c.attachments.length, 0);
+
   return (
     <div>
-      <PageHeader title="Configurações" description="Backup, importação e exportação de planilhas no padrão Romaneio." />
+      <PageHeader title="Configurações" description="Personalização da empresa, backup, importação e exportação de planilhas e relatórios." />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <BrandingCard />
+
         <Card className="bg-card border-border">
           <CardHeader><CardTitle className="text-base">Planilhas e Romaneios</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -962,46 +960,37 @@ function Page() {
               <input ref={xlsxRef} type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importExcel(f); e.target.value = ""; }} />
             </div>
             {isExcelBusy && <p className="text-xs text-muted-foreground">Preparando planilha...</p>}
-            <div className="border-t border-border pt-4 space-y-2">
-              <p className="text-sm font-medium text-foreground">Backup completo (JSON)</p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={exportData} className="gap-2"><Download className="h-4 w-4" /> Exportar JSON</Button>
-                <Button variant="outline" onClick={() => fileRef.current?.click()} className="gap-2"><Upload className="h-4 w-4" /> Importar JSON</Button>
-                <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importData(f); e.target.value = ""; }} />
-              </div>
-            </div>
           </CardContent>
         </Card>
 
         <Card className="bg-card border-border">
-          <CardHeader><CardTitle className="text-base">Logo do sistema</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Backup e armazenamento local</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">A logo aparece na tela inicial, menu lateral, cabeçalho e nos relatórios exportados.</p>
-            <div className="flex items-center gap-4 rounded-lg border border-border bg-muted/30 p-4">
-              <div className="flex h-20 w-20 items-center justify-center rounded-md bg-white">
-                <img src={logo} alt="Logo atual" className="max-h-16 max-w-16 object-contain" />
-              </div>
-              <div className="flex-1 space-y-2">
-                <p className="text-sm font-medium">{isCustom ? "Logo personalizada ativa" : "Logo padrão do sistema"}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => logoRef.current?.click()} className="gap-2"><ImageIcon className="h-4 w-4" /> Trocar logo</Button>
-                  {isCustom && <Button variant="outline" onClick={() => { logoStore.reset(); toast.success("Logo restaurada"); }} className="gap-2"><RotateCcw className="h-4 w-4" /> Restaurar padrão</Button>}
-                  <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); e.target.value = ""; }} />
-                </div>
-              </div>
+            <p className="text-sm text-muted-foreground">
+              Os dados e as imagens ficam salvos no próprio computador, sem limite de quantidade de registros. Faça um backup periódico.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Entregas</p><p className="text-lg font-semibold">{deliveries.length}</p></div>
+              <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Coletas</p><p className="text-lg font-semibold">{collects.length}</p></div>
+              <div className="rounded-md border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Anexos</p><p className="text-lg font-semibold">{totalAtt}</p></div>
             </div>
-            <p className="text-xs text-muted-foreground">Recomendado: PNG ou JPG quadrado (até 512×512). A imagem é redimensionada automaticamente.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={exportData} disabled={backupBusy} className="gap-2">{backupBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Exportar backup (JSON)</Button>
+              <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={backupBusy} className="gap-2"><Upload className="h-4 w-4" /> Importar backup</Button>
+              <Button variant="ghost" onClick={cleanupOrphans} className="gap-2 text-muted-foreground"><Trash2 className="h-4 w-4" /> Limpar arquivos órfãos</Button>
+              <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importData(f); e.target.value = ""; }} />
+            </div>
           </CardContent>
         </Card>
 
-        <PdfExportCard deliveries={deliveries} collects={collects} logo={logo} />
+        <PdfExportCard deliveries={deliveries} collects={collects} logo={logo} brand={brand} />
 
         <Card className="bg-card border-border lg:col-span-2">
-          <CardHeader><CardTitle className="text-base">Sobre o Embala rapido</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Sobre o {brand.name}</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
-            <p>Sistema operacional para controle de entregas, coletas e veículos.</p>
-            <p>Funciona 100% offline. Os dados são salvos automaticamente no seu dispositivo.</p>
-            <p className="text-xs">Versão 1.2 — Equipe TI Embala rapido.</p>
+            <p>Sistema para controle de entregas, coletas e veículos.</p>
+            <p>Funciona 100% offline. Os dados e imagens são salvos automaticamente neste computador.</p>
+            <p className="text-xs">Versão 2.0 — armazenamento local ilimitado e identidade visual personalizável.</p>
           </CardContent>
         </Card>
       </div>

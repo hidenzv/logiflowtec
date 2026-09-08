@@ -1,6 +1,7 @@
-import { useLogo } from "@/lib/logo";
+import { useBranding, useLogo } from "@/lib/branding";
 
-export function Logo({ className = "h-9 w-auto object-contain", alt = "Embala rápido" }: { className?: string; alt?: string }) {
+export function Logo({ className = "h-9 w-auto object-contain", alt }: { className?: string; alt?: string }) {
   const src = useLogo();
-  return <img src={src} alt={alt} className={className} />;
+  const { name } = useBranding();
+  return <img src={src} alt={alt ?? name} className={className} />;
 }

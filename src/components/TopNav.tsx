@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, Truck, BarChart3, Settings, ArrowLeftRight } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { useBranding } from "@/lib/branding";
 
 const items = [
   { title: "Painel", url: "/", icon: LayoutDashboard },
@@ -12,13 +13,14 @@ const items = [
 
 export function TopNav() {
   const currentPath = useRouterState({ select: (r) => r.location.pathname });
+  const { name } = useBranding();
 
   return (
-    <header className="sticky top-0 z-40 bg-card border-b border-border">
+    <header className="sticky top-0 z-40 border-b border-border" style={{ background: "var(--header, var(--card))", color: "var(--header-foreground, var(--foreground))" }}>
       <div className="max-w-[1400px] mx-auto h-16 px-6 flex items-center gap-8">
         <Link to="/" className="flex items-center gap-2.5 shrink-0">
           <Logo />
-          <span className="font-semibold text-foreground tracking-tight hidden sm:inline">Embala rapido</span>
+          <span className="font-semibold tracking-tight hidden sm:inline">{name}</span>
         </Link>
 
         <nav className="flex items-center gap-1 overflow-x-auto flex-1">

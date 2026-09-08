@@ -2,8 +2,8 @@ import { useState } from "react";
 import { SimpleModal } from "@/components/SimpleModal";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
-import { useLogo } from "@/lib/logo";
-import type { Attachment, Collect, Delivery } from "@/lib/store";
+import { useBranding, useLogo } from "@/lib/branding";
+import { getAttachmentDataUrl, getAttachmentUrl, useAttachmentUrl, type Attachment, type Collect, type Delivery } from "@/lib/store";
 import { Download, FileSpreadsheet, FileText, Printer, Share2, Copy, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -33,7 +33,9 @@ export function ProofCard({ open, item, onClose }: Props) {
 
 function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; onClose: () => void }) {
   const logo = useLogo();
+  const brand = useBranding();
   const [lightbox, setLightbox] = useState<Attachment | null>(null);
+  const lightboxUrl = useAttachmentUrl(lightbox?.id);
   const [busy, setBusy] = useState<string | null>(null);
 
   const info = buildInfo(item);
@@ -58,9 +60,10 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
       try { doc.addImage(logo, "PNG", M, 18, 44, 44); } catch { /* ignore */ }
       doc.setTextColor(255, 255, 255);
       doc.setFont("helvetica", "bold"); doc.setFontSize(18);
-      doc.text(title, M + 56, 40);
+      doc.text(title, M + 56, 36);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10);
-      doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, M + 56, 58);
+      doc.text(brand.name, M + 56, 50);
+      doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, M + 56, 63);
       y = 110;
 
       // Info sections
@@ -125,7 +128,8 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
           if (col === 0) ensure(cellH + 20);
           const x = M + col * (cellW + gap);
           try {
-            doc.addImage(photos[i].dataUrl, "JPEG", x, y, cellW, cellH - 20, undefined, "FAST");
+            const dataUrl = await getAttachmentDataUrl(photos[i].id);
+            if (dataUrl) doc.addImage(dataUrl, "JPEG", x, y, cellW, cellH - 20, undefined, "FAST");
           } catch { /* ignore */ }
           doc.text(photos[i].name.slice(0, 60), x, y + cellH - 5);
           if (col === cols - 1 || i === photos.length - 1) y += cellH + 10;
@@ -151,9 +155,12 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
     } finally { setBusy(null); }
   }
 
-  function printCard() {
+  async function printCard() {
     const node = document.getElementById("proof-card-print");
     if (!node) return;
+    // Make sure every photo is loaded (lazy) before printing.
+    await Promise.all(photos.map((p) => getAttachmentUrl(p.id)));
+    await new Promise((r) => setTimeout(r, 100));
     const w = window.open("", "_blank", "width=900,height=900");
     if (!w) { toast.error("Pop-up bloqueado"); return; }
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
@@ -169,7 +176,7 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
         .grid img{width:100%;border-radius:8px;border:1px solid #eee}
         .obs{background:#fafafa;border-left:4px solid #ffb000;padding:10px 12px;border-radius:6px;font-size:13px;white-space:pre-wrap}
         @media print{.no-print{display:none}}
-      </style></head><body>${node.innerHTML}</body></html>`);
+      </style></head><body>${node.innerHTML}<p style="font-size:11px;color:#888;margin-top:16px">${brand.documentName}</p></body></html>`);
     w.document.close();
     w.onload = () => setTimeout(() => w.print(), 250);
   }
@@ -268,12 +275,7 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
             <>
               <h2 className="text-xs font-semibold uppercase tracking-wide text-primary bg-primary/10 px-3 py-1.5 rounded">Fotos ({photos.length})</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-2 mb-4">
-                {photos.map((p) => (
-                  <button key={p.id} type="button" onClick={() => setLightbox(p)} className="group relative overflow-hidden rounded-lg border border-border bg-muted/30">
-                    <img src={p.dataUrl} alt={p.name} className="h-32 w-full object-cover transition group-hover:scale-105" />
-                    <span className="absolute bottom-0 left-0 right-0 truncate bg-black/60 px-2 py-1 text-[10px] text-white">{p.name}</span>
-                  </button>
-                ))}
+                {photos.map((p) => <PhotoTile key={p.id} a={p} onOpen={() => setLightbox(p)} />)}
               </div>
             </>
           )}
@@ -282,12 +284,7 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
             <>
               <h2 className="text-xs font-semibold uppercase tracking-wide text-primary bg-primary/10 px-3 py-1.5 rounded">Outros arquivos ({files.length})</h2>
               <ul className="mt-2 mb-2 space-y-1.5 text-sm">
-                {files.map((f) => (
-                  <li key={f.id} className="flex items-center justify-between rounded border border-border bg-muted/30 px-3 py-2">
-                    <span className="truncate">{f.name}</span>
-                    <a href={f.dataUrl} download={f.name} className="inline-flex items-center gap-1 text-xs text-primary hover:underline"><Download className="h-3 w-3" /> Baixar</a>
-                  </li>
-                ))}
+                {files.map((f) => <FileRow key={f.id} a={f} />)}
               </ul>
             </>
           )}
@@ -297,10 +294,30 @@ function ProofCardInner({ open, item, onClose }: { open: boolean; item: Item; on
       {lightbox && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4" onClick={() => setLightbox(null)}>
           <button onClick={() => setLightbox(null)} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"><X className="h-5 w-5" /></button>
-          <img src={lightbox.dataUrl} alt={lightbox.name} className="max-h-full max-w-full rounded-lg shadow-2xl" />
+          {lightboxUrl ? <img src={lightboxUrl} alt={lightbox.name} className="max-h-full max-w-full rounded-lg shadow-2xl" /> : <span className="text-white text-sm">Carregando...</span>}
         </div>
       )}
     </>
+  );
+}
+
+function PhotoTile({ a, onOpen }: { a: Attachment; onOpen: () => void }) {
+  const url = useAttachmentUrl(a.id);
+  return (
+    <button type="button" onClick={onOpen} className="group relative overflow-hidden rounded-lg border border-border bg-muted/30">
+      {url ? <img src={url} alt={a.name} loading="lazy" className="h-32 w-full object-cover transition group-hover:scale-105" /> : <div className="h-32 w-full animate-pulse bg-muted" />}
+      <span className="absolute bottom-0 left-0 right-0 truncate bg-black/60 px-2 py-1 text-[10px] text-white">{a.name}</span>
+    </button>
+  );
+}
+
+function FileRow({ a }: { a: Attachment }) {
+  const url = useAttachmentUrl(a.id);
+  return (
+    <li className="flex items-center justify-between rounded border border-border bg-muted/30 px-3 py-2">
+      <span className="truncate">{a.name}</span>
+      {url ? <a href={url} download={a.name} className="inline-flex items-center gap-1 text-xs text-primary hover:underline"><Download className="h-3 w-3" /> Baixar</a> : <span className="text-xs text-muted-foreground">Carregando...</span>}
+    </li>
   );
 }
 

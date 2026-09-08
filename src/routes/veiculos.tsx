@@ -13,7 +13,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/veiculos")({
-  head: () => ({ meta: [{ title: "Veículos — Embala rapido" }] }),
+  head: () => ({ meta: [{ title: "Veículos" }] }),
   component: Page,
 });
 

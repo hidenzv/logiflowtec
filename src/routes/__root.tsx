@@ -1,14 +1,17 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   Link,
 } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { TopNav } from "@/components/TopNav";
+import { useBranding } from "@/lib/branding";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -48,7 +51,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Embala rapido — Gestão de Entregas e Coletas" },
+      { title: "Gestão de Entregas e Coletas" },
       { name: "description", content: "Sistema offline para controle de entregas, coletas, veículos e romaneios." },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
@@ -68,10 +71,25 @@ function RootShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Keeps "<página> — <empresa>" in the window title, following the configured brand. */
+function BrandTitle() {
+  const { name } = useBranding();
+  const pathname = useRouterState({ select: (r) => r.location.pathname });
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const base = document.title.includes(" — ") ? document.title.split(" — ")[0] : document.title;
+      document.title = `${base} — ${name}`;
+    }, 30);
+    return () => clearTimeout(t);
+  }, [name, pathname]);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
+      <BrandTitle />
       <div className="flex flex-col min-h-screen w-full bg-background text-foreground">
         <TopNav />
         <main className="flex-1">

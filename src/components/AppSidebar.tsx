@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LayoutDashboard, Truck, BarChart3, Settings, ArrowLeftRight } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { useBranding } from "@/lib/branding";
 
 const items = [
   { title: "Painel de controle", url: "/", icon: LayoutDashboard },
@@ -12,14 +13,15 @@ const items = [
 
 export function AppSidebar() {
   const currentPath = useRouterState({ select: (r) => r.location.pathname });
+  const { name, tagline } = useBranding();
 
   return (
     <aside className="w-64 shrink-0 bg-sidebar border-r border-sidebar-border flex flex-col">
       <div className="h-16 flex items-center gap-3 px-5 border-b border-sidebar-border">
         <Logo />
         <div className="flex flex-col leading-tight">
-          <span className="font-semibold text-sidebar-foreground">Embala rapido</span>
-          <span className="text-[11px] text-muted-foreground">Sistema operacional</span>
+          <span className="font-semibold text-sidebar-foreground">{name}</span>
+          <span className="text-[11px] text-muted-foreground">{tagline}</span>
         </div>
       </div>
 
