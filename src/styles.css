@@ -51,7 +51,7 @@
 
 :root {
   --radius: 0.65rem;
-  /* EmbalaRápido — laranja, branco e cinza da marca */
+  /* Paleta padrão — laranja, branco e cinza */
   --background: hsl(38 100% 98%);
   --foreground: hsl(224 18% 18%);
   --card: hsl(0 0% 100%);

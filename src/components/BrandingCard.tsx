@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { brandingStore, DEFAULT_BRANDING, useBranding, useIsCustomBranding, cssVarsFor, readableOn, type Branding, type BrandColors } from "@/lib/branding";
-import defaultLogo from "@/assets/embalarapido-logo.png";
+import defaultLogo from "@/assets/default-logo.png";
 import { Palette, Image as ImageIcon, RotateCcw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 

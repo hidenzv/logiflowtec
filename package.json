@@ -96,6 +96,6 @@
     "vite": "^7.3.1"
   },
   "main": "electron/main.cjs",
-  "author": "Equipe TI Embala rapido",
+  "author": "Equipe de Desenvolvimento",
   "description": "Sistema de gestão de entregas e coletas"
 }

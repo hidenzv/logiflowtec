@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import defaultLogo from "@/assets/embalarapido-logo.png";
+import defaultLogo from "@/assets/default-logo.png";
 import { idb, STORES, hasIDB } from "@/lib/idb";
 
 export interface BrandColors {
@@ -21,9 +21,9 @@ export interface Branding {
 }
 
 export const DEFAULT_BRANDING: Branding = {
-  name: "Embala rapido",
+  name: "Sistema Logístico",
   tagline: "Sistema operacional",
-  documentName: "Embala Rápido Embalagens — controle logístico operacional",
+  documentName: "Sistema de gestão logística — controle operacional",
   logo: null,
   loginLogo: null,
   favicon: null,
@@ -38,7 +38,19 @@ export const DEFAULT_BRANDING: Branding = {
 
 const IDB_KEY = "branding";
 const CACHE_KEY = "branding_cache_v1"; // localStorage cache for instant paint (text + colors only)
-const LEGACY_LOGO_KEY = "embalarapido_logo_v1";
+const LEGACY_LOGO_SUFFIX = "_logo_v1";
+
+function readLegacyLogo(): { key: string; value: string } | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.endsWith(LEGACY_LOGO_SUFFIX)) continue;
+      const value = localStorage.getItem(key);
+      if (value?.startsWith("data:image")) return { key, value };
+    }
+  } catch { /* ignore */ }
+  return null;
+}
 
 function merge(partial: any): Branding {
   return {
@@ -73,11 +85,11 @@ async function load() {
       current = merge(stored); isCustom = true;
     } else {
       // migrate legacy logo-only customization
-      const legacyLogo = localStorage.getItem(LEGACY_LOGO_KEY);
+      const legacyLogo = readLegacyLogo();
       if (legacyLogo) {
-        current = merge({ logo: legacyLogo }); isCustom = true;
+        current = merge({ logo: legacyLogo.value }); isCustom = true;
         await idb.set(STORES.settings, IDB_KEY, current);
-        localStorage.removeItem(LEGACY_LOGO_KEY);
+        localStorage.removeItem(legacyLogo.key);
       }
     }
   } catch (e) { console.error("[branding] load", e); }
