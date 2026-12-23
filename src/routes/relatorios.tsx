@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useDB, type Collect, type Delivery } from "@/lib/store";
+import { isCancelled, useDB, type Collect, type Delivery } from "@/lib/store";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -202,7 +202,7 @@ function CollectsReport() {
   const byVehicle = groupCount(filtered, (c) => c.veiculo || "—");
   const byCity = groupCount(filtered, (c) => c.cidade || "—");
   const byDriver = groupCount(filtered, (c) => c.responsavel || "—");
-  const statusBuckets = ["Pendente", "Em rota", "Coletado", "Cancelado"].map((s) => ({ name: s, count: filtered.filter((c) => c.status === s).length, total: 0 }));
+  const statusBuckets = ["Pendente", "Agendada", "Em preparação", "Em rota", "Coleta realizada", "Cancelada", "Não realizada"].map((s) => ({ name: s, count: filtered.filter((c) => c.status === s).length, total: 0 }));
 
   return (
     <>
@@ -456,8 +456,8 @@ function ChartsReport() {
     { name: "Pendente", value: deliveries.filter((d) => d.status === "Pendente").length + collects.filter((c) => c.status === "Pendente").length },
     { name: "Em rota", value: deliveries.filter((d) => d.status === "Em rota").length + collects.filter((c) => c.status === "Em rota").length },
     { name: "Entregue", value: deliveries.filter((d) => d.status === "Entregue").length },
-    { name: "Coletado", value: collects.filter((c) => c.status === "Coletado").length },
-    { name: "Cancelado", value: deliveries.filter((d) => d.status === "Cancelado").length + collects.filter((c) => c.status === "Cancelado").length },
+    { name: "Coleta realizada", value: collects.filter((c) => c.status === "Coleta realizada").length },
+    { name: "Cancelada / não realizada", value: deliveries.filter((d) => isCancelled(d.status)).length + collects.filter((c) => isCancelled(c.status)).length },
   ].filter((s) => s.value > 0);
   const STATUS_COLORS = ["hsl(45 95% 60%)", "hsl(210 80% 60%)", "hsl(150 60% 55%)", "hsl(28 100% 60%)", "hsl(15 80% 55%)"];
 

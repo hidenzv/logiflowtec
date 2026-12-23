@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { db, useDB, type Collect, type Delivery, type DeliveryStatus } from "@/lib/store";
+import { db, emptyAddress, isCancelled, isDone, useDB, type Collect, type Delivery, type DeliveryStatus } from "@/lib/store";
 import { useBranding, useLogo, hexToRgb, type Branding } from "@/lib/branding";
 import { PageHeader } from "@/components/PageHeader";
 import { BrandingCard } from "@/components/BrandingCard";
@@ -112,8 +112,8 @@ function statusMatches(status: string, filter: ReportStatus) {
   if (filter === "todos") return true;
   if (filter === "pendente") return status === "Pendente";
   if (filter === "em_rota") return status === "Em rota";
-  if (filter === "cancelado") return status === "Cancelado";
-  return status === "Entregue" || status === "Coletado";
+  if (filter === "cancelado") return isCancelled(status);
+  return isDone(status);
 }
 
 function brl(value: number) {
@@ -897,10 +897,16 @@ function Page() {
             db.addCollect({
               data: dataStr,
               fornecedor: cliente,
+              cliente,
               pedido: String(obj.pedido ?? "").trim(),
               cidade: String(obj.cidade ?? "").trim(),
               veiculo: String(obj.veiculo ?? "").trim(),
+              motorista: String(obj.motorista ?? "").trim(),
               responsavel: String(obj.motorista ?? "").trim(),
+              telefone: "",
+              endereco: emptyAddress(),
+              material: "",
+              quantidade: "",
               horario: "",
               observacoes: String(obj.observacoes ?? "").trim(),
               status: "Pendente",
@@ -912,6 +918,11 @@ function Page() {
               data: dataStr,
               cliente,
               pedido: String(obj.pedido ?? "").trim(),
+              horario: "",
+              telefone: "",
+              endereco: emptyAddress(),
+              material: "",
+              quantidade: "",
               cidade: String(obj.cidade ?? "").trim(),
               veiculo: String(obj.veiculo ?? "").trim(),
               motorista: String(obj.motorista ?? "").trim(),

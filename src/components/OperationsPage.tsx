@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { db, useDB, type Collect, type CollectStatus, type Delivery, type DeliveryStatus } from "@/lib/store";
+import { db, emptyAddress, useDB, type Collect, type CollectStatus, type Delivery, type DeliveryStatus } from "@/lib/store";
 import { AttachmentsManager } from "@/components/AttachmentsManager";
 import { PageHeader } from "@/components/PageHeader";
 import { SimpleModal, ConfirmModal } from "@/components/SimpleModal";
@@ -15,19 +15,19 @@ import { toast } from "sonner";
 
 const selectCls = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
-const DELIVERY_STATUSES: DeliveryStatus[] = ["Pendente", "Em rota", "Entregue", "Cancelado"];
-const COLLECT_STATUSES: CollectStatus[] = ["Pendente", "Em rota", "Coletado", "Cancelado"];
+const DELIVERY_STATUSES: DeliveryStatus[] = ["Pendente", "Agendada", "Em preparação", "Em rota", "Entregue", "Cancelada", "Não realizada"];
+const COLLECT_STATUSES: CollectStatus[] = ["Pendente", "Agendada", "Em preparação", "Em rota", "Coleta realizada", "Cancelada", "Não realizada"];
 
 type Operation =
   | { kind: "Entrega"; id: string; data: string; nome: string; pedido: string; cidade: string; veiculo: string; responsavel: string; status: string; attachments: number; raw: Delivery }
   | { kind: "Coleta"; id: string; data: string; nome: string; pedido: string; cidade: string; veiculo: string; responsavel: string; status: string; attachments: number; raw: Collect };
 
 function emptyDelivery(): Omit<Delivery, "id"> {
-  return { data: db.today(), cliente: "", pedido: "", cidade: "", veiculo: "", motorista: "", responsavel: "", valorEntrega: 0, valorCidade: 0, status: "Pendente", observacoes: "", attachments: [] };
+  return { data: db.today(), horario: "", cliente: "", pedido: "", cidade: "", veiculo: "", motorista: "", responsavel: "", telefone: "", endereco: emptyAddress(), material: "", quantidade: "", valorEntrega: 0, valorCidade: 0, status: "Pendente", observacoes: "", attachments: [] };
 }
 
 function emptyCollect(): Omit<Collect, "id"> {
-  return { data: db.today(), fornecedor: "", pedido: "", cidade: "", veiculo: "", responsavel: "", horario: "", observacoes: "", status: "Pendente", attachments: [] };
+  return { data: db.today(), fornecedor: "", cliente: "", pedido: "", cidade: "", veiculo: "", motorista: "", responsavel: "", telefone: "", endereco: emptyAddress(), material: "", quantidade: "", horario: "", observacoes: "", status: "Pendente", attachments: [] };
 }
 
 export function OperationsPage() {
@@ -53,7 +53,7 @@ export function OperationsPage() {
 
   const finish = (op: Operation) => {
     if (op.kind === "Entrega") db.updateDelivery({ ...op.raw, status: "Entregue" });
-    else db.updateCollect({ ...op.raw, status: "Coletado" });
+    else db.updateCollect({ ...op.raw, status: "Coleta realizada" });
     toast.success(`${op.kind} finalizada`);
   };
 
@@ -83,7 +83,7 @@ export function OperationsPage() {
               <option value="Coleta">Coletas</option>
             </select>
             <select className={selectCls} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              {["Todos", "Pendente", "Em rota", "Entregue", "Coletado", "Cancelado"].map((s) => <option key={s} value={s}>{s === "Todos" ? "Todos os status" : s}</option>)}
+              {["Todos", "Pendente", "Agendada", "Em preparação", "Em rota", "Entregue", "Coleta realizada", "Cancelada", "Não realizada"].map((s) => <option key={s} value={s}>{s === "Todos" ? "Todos os status" : s}</option>)}
             </select>
           </div>
 
@@ -110,7 +110,7 @@ export function OperationsPage() {
                     <td className="px-3 py-3"><button onClick={() => op.kind === "Entrega" ? setDeliveryModal({ open: true, editing: op.raw }) : setCollectModal({ open: true, editing: op.raw })} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Paperclip className="h-3.5 w-3.5" />{op.attachments}</button></td>
                     <td className="px-3 py-3"><div className="flex justify-end gap-1">
                       <Button size="icon" variant="ghost" title="Visualizar comprovante" onClick={() => setProof(op.kind === "Entrega" ? { kind: "Entrega", data: op.raw } : { kind: "Coleta", data: op.raw })}><FileText className="h-4 w-4 text-primary" /></Button>
-                      {op.status !== "Entregue" && op.status !== "Coletado" && <Button size="icon" variant="ghost" title="Finalizar" onClick={() => finish(op)}><CheckCircle2 className="h-4 w-4 text-success" /></Button>}
+                      {op.status !== "Entregue" && op.status !== "Coleta realizada" && <Button size="icon" variant="ghost" title="Finalizar" onClick={() => finish(op)}><CheckCircle2 className="h-4 w-4 text-success" /></Button>}
                       {op.kind === "Entrega" && <Button size="icon" variant="ghost" title="Duplicar" onClick={() => { db.duplicateDelivery(op.id); toast.success("Entrega duplicada"); }}><Copy className="h-4 w-4" /></Button>}
                       <Button size="icon" variant="ghost" title="Editar" onClick={() => op.kind === "Entrega" ? setDeliveryModal({ open: true, editing: op.raw }) : setCollectModal({ open: true, editing: op.raw })}><Pencil className="h-4 w-4" /></Button>
                       <Button size="icon" variant="ghost" title="Excluir" onClick={() => setConfirm({ kind: op.kind, id: op.id })}><Trash2 className="h-4 w-4 text-destructive" /></Button>
